@@ -85,7 +85,9 @@ class VioletGuestBillingAddressRepository implements VioletGuestBillingAddressRe
         // load the quote using the unmasked ID
         $quote = $this->quoteRepository->get($quoteIdMask->getQuoteId());
 
-        if (!$quote->getCustomerIsGuest()) {
+        // A customer quote has a customer id. (customer_is_guest is not reliable: Magento only
+        // sets it on new guest carts from 2.4.2 on.)
+        if ($quote->getCustomerId()) {
             throw new InputException(__('Only guest carts are supported by this endpoint.'));
         }
 
@@ -101,15 +103,9 @@ class VioletGuestBillingAddressRepository implements VioletGuestBillingAddressRe
             throw new InputException(__('A valid email address is required.'));
         }
 
-        // do not silently replace an email already associated with a quote that has items —
-        // that would allow an arbitrary-email-on-cart primitive via the Violet admin token
-        $existingEmail = $quote->getCustomerEmail();
-        if (is_string($existingEmail) && $existingEmail !== ''
-            && strcasecmp($existingEmail, $newEmail) !== 0
-            && !empty($items)
-        ) {
-            throw new InputException(__('Cart is already associated with a different email.'));
-        }
+        // The email may replace an earlier one: Violet re-sends the billing address whenever the
+        // shopper updates their details, including a corrected email, and the caller's admin-level
+        // token can already create a cart with any email.
 
         // apply billing address and customer email to quote
         $quote->setBillingAddress($address);

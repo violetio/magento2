@@ -135,7 +135,8 @@ class Create extends Action implements HttpPostActionInterface
         if (is_string($pathOverride) && $pathOverride !== ''
             && \Violet\VioletConnect\Model\Config\Backend\ApiPath::isAllowed($pathOverride)
         ) {
-            return $pathOverride;
+            // endpoints are appended to it, so make sure it ends with a slash
+            return rtrim($pathOverride, '/') . '/';
         }
 
         $testMode = $this->scopeConfig->getValue('violet/env/violet_testmode', ScopeInterface::SCOPE_STORE);

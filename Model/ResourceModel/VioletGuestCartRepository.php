@@ -167,7 +167,8 @@ class VioletGuestCartRepository implements VioletGuestCartRepositoryInterface
 
         // only guest quotes may be deleted via this endpoint — a masked_id pointing at
         // a customer quote would indicate data corruption and must not cause data loss
-        if (!$quote->getCustomerIsGuest()) {
+        // (customer_is_guest is not reliable: Magento only sets it on new guest carts from 2.4.2 on)
+        if ($quote->getCustomerId()) {
             throw new InputException(__('Only guest carts can be deleted through this endpoint.'));
         }
 

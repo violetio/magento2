@@ -309,7 +309,8 @@ class Client extends AbstractHelper
         if (is_string($pathOverride) && $pathOverride !== ''
             && \Violet\VioletConnect\Model\Config\Backend\ApiPath::isAllowed($pathOverride)
         ) {
-            return $pathOverride;
+            // endpoints are appended to it, so make sure it ends with a slash
+            return rtrim($pathOverride, '/') . '/';
         } elseif ($testMode !== '0') {
             return 'https://sandbox-api.violet.io/v1/';
         } else {
