@@ -10,4 +10,7 @@
     <type name="Magento\Quote\Model\Quote\Address">
         <plugin name="violet_apply_violet_shipping_price" type="Violet\VioletConnect\Plugin\Quote\Address\ApplyVioletShippingPrice" />
     </type>
+    <type name="Magento\Quote\Model\ShippingMethodManagement">
+        <plugin name="violet_estimate_with_magento_prices" type="Violet\VioletConnect\Plugin\Quote\ShippingMethodManagement\EstimateWithMagentoPrices" />
+    </type>
 </config>

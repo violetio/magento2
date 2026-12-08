@@ -20,6 +20,8 @@ use Violet\VioletConnect\Model\Quote\VioletShippingRate;
  *   anything that turns it back on rebuilds the rates through requestShippingRates(), and so
  *   through this plugin. That includes coupon changes, quote saves through the cart repository,
  *   and SalesRule\Helper\CartFixedDiscount for fixed-amount rules applied to shipping.
+ *   Shipping estimates are the exception: EstimateWithMagentoPrices suspends this plugin so they
+ *   list Magento's own prices.
  * - Tax\Model\Sales\Total\Quote\CommonTaxCollector::getShippingDataObject() and
  *   processShippingTaxInfo() split the amount into shipping excl./incl. tax and shipping tax.
  *

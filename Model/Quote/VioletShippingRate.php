@@ -19,6 +19,28 @@ class VioletShippingRate
     const KEY_DESCRIPTION = 'shipping_description';
 
     /**
+     * @var int depth of calls running with Magento's own rate prices
+     */
+    private static $suspended = 0;
+
+    /**
+     * Run $callback with Violet's prices suspended, so rates built meanwhile keep Magento's own
+     * prices. Used for shipping estimates, which list Magento's quote for each method.
+     *
+     * @param callable $callback
+     * @return mixed what $callback returns
+     */
+    public static function withMagentoPrices(callable $callback)
+    {
+        self::$suspended++;
+        try {
+            return $callback();
+        } finally {
+            self::$suspended--;
+        }
+    }
+
+    /**
      * @param string $rateCode carrier_method code of the selected shipping method
      * @param float|string|null $price Violet's price, or null when none was sent
      * @param string|null $description Violet's shipping description, or null
@@ -46,6 +68,9 @@ class VioletShippingRate
      */
     public static function priceFor(Quote $quote, $rateCode)
     {
+        if (self::$suspended > 0) {
+            return null;
+        }
         $json = $quote->getExtShippingInfo();
         if (!is_string($json) || $json === '') {
             return null;
