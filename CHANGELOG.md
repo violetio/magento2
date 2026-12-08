@@ -24,6 +24,8 @@ Orders placed before upgrading are not changed.
 
 ## 1.4.6
 
+Not released on its own: these changes first ship in 1.4.7.
+
 ### Security
 
 - Added `PriceGuard` bounds checks (admin-configurable under Violet → Settings → Price Override Guards) on caller-supplied item prices, shipping amounts and tax amounts, re-validated in `BeforeSalesOrderPlaced` before totals are overridden.
@@ -37,7 +39,7 @@ Orders placed before upgrading are not changed.
 - Replaced direct `ObjectManager` usage with constructor injection.
 - `composer.json` now declares PHP and Magento module requirements; `module.xml` sequence and schema references fixed.
 - Order-totals override failures are now logged instead of silently swallowed.
-- Added `can_use_for_multishipping=0` to the Violet payment configuration.
+- Added `can_use_for_multishipping=0` to the Violet payment configuration. This changes nothing in practice: Magento decides whether a payment method can be used with multishipping from `allow_multiple_address` in `etc/payment.xml`, which was already 0 for this method.
 
 ## 1.4.5
 
