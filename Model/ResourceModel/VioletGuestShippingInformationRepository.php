@@ -26,18 +26,25 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
      */
     private $quoteIdMaskFactory;
 
+    /**
+     * @var \Violet\VioletConnect\Model\Security\PriceGuard
+     */
+    private $priceGuard;
+
 
     /**
      * @param CartRepositoryInterface $quoteRepository
      * @param QuoteIdMaskFactory $quoteIdMaskFactory
+     * @param \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
      */
     public function __construct(
         \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
-        \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory
-        
+        \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory,
+        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
     ) {
         $this->quoteRepository = $quoteRepository;
         $this->quoteIdMaskFactory = $quoteIdMaskFactory;
+        $this->priceGuard = $priceGuard;
     }
 
     /**
@@ -112,6 +119,7 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
         $_customShippingInfo = array();
 
         if ($_hasShippingPrice) {
+            $this->priceGuard->assertShippingAmount($addressInformation->getShippingMethodPrice());
             $_customShippingInfo["shipping_price"] = $addressInformation->getShippingMethodPrice();
         }
         if ($_hasShippingDescription) {

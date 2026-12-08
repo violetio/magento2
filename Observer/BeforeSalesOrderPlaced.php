@@ -28,18 +28,25 @@ class BeforeSalesOrderPlaced implements ObserverInterface
     private $orderAddressFactory;
 
     /**
+     * @var \Violet\VioletConnect\Model\Security\PriceGuard
+     */
+    private $priceGuard;
+
+    /**
      * @var LoggerInterface
      */
     private $logger;
 
     public function __construct(
-      \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
-      \Magento\Sales\Api\Data\OrderAddressInterfaceFactory $orderAddressFactory,
-      LoggerInterface $logger
+        \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
+        \Magento\Sales\Api\Data\OrderAddressInterfaceFactory $orderAddressFactory,
+        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard,
+        LoggerInterface $logger
     ) {
-            $this->quoteRepository = $quoteRepository;
-            $this->orderAddressFactory = $orderAddressFactory;
-            $this->logger = $logger;
+        $this->quoteRepository = $quoteRepository;
+        $this->orderAddressFactory = $orderAddressFactory;
+        $this->priceGuard = $priceGuard;
+        $this->logger = $logger;
     }
 
     public function execute(\Magento\Framework\Event\Observer $observer)
@@ -69,6 +76,16 @@ class BeforeSalesOrderPlaced implements ObserverInterface
                     // override the shipping price if a custom price has been provided
                     if ($_hasShippingPrice || $_hasTaxAmount) {
 
+                        // defense-in-depth: re-validate the values pulled from ext_shipping_info
+                        // before they override the order totals, in case the JSON blob was
+                        // mutated between write and read
+                        if ($_hasShippingPrice) {
+                            $this->priceGuard->assertShippingAmount($shippingInfo->shipping_price);
+                        }
+                        if ($_hasTaxAmount) {
+                            $this->priceGuard->assertTaxAmount($shippingInfo->tax_amount);
+                        }
+
                         // apply custom price to shipping price fields
                         if ($_hasShippingPrice) {
                             $order->setBaseShippingAmount($shippingInfo->shipping_price);
@@ -76,7 +93,7 @@ class BeforeSalesOrderPlaced implements ObserverInterface
                             $order->setShippingInclTax($shippingInfo->shipping_price);
                             $order->setShippingAmount($shippingInfo->shipping_price);
                         }
-            
+
                         // apply custom tax amount if present
                         if ($_hasTaxAmount) {
                             $order->setTaxAmount($shippingInfo->tax_amount);
@@ -85,7 +102,7 @@ class BeforeSalesOrderPlaced implements ObserverInterface
 
                         // calculate the new grand total
                         $grandTotal = $this->sumGrandTotal($order);
-            
+
                         // apply grand total
                         $order->setGrandTotal($grandTotal);
                         $order->setBaseGrandTotal($grandTotal);
@@ -99,7 +116,14 @@ class BeforeSalesOrderPlaced implements ObserverInterface
                     }
                 }
             }
-        } catch (\Exception $e) {}
+        } catch (\Magento\Framework\Exception\InputException $e) {
+            // PriceGuard rejected a value in the replayed payload — this indicates
+            // tampered ext_shipping_info; abort the order-place rather than let it proceed.
+            $this->logger->critical('Violet: rejecting order place — invalid totals override', ['exception' => $e]);
+            throw $e;
+        } catch (\Exception $e) {
+            $this->logger->error('Violet: failed to apply order totals override', ['exception' => $e]);
+        }
     }
 
     /**

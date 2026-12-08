@@ -46,6 +46,30 @@ class VioletRepository implements VioletRepositoryInterface
      * @var EncryptorInterface
      */
     private $encryptor;
+    /**
+     * @var \Magento\Framework\App\ResourceConnection
+     */
+    private $resourceConnection;
+    /**
+     * @var \Magento\ConfigurableProduct\Model\Product\Type\Configurable
+     */
+    private $configurableType;
+    /**
+     * @var \Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\ConfigurableFactory
+     */
+    private $configurableResourceFactory;
+    /**
+     * @var \Magento\Catalog\Model\ProductFactory
+     */
+    private $productFactory;
+    /**
+     * @var \Magento\Sales\Api\ShipmentRepositoryInterface
+     */
+    private $shipmentRepository;
+    /**
+     * @var \Magento\Framework\Api\SearchCriteriaBuilder
+     */
+    private $searchCriteriaBuilder;
 
     /**
      * @param \Psr\Log\LoggerInterface $logger
@@ -55,6 +79,12 @@ class VioletRepository implements VioletRepositoryInterface
      * @param \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $productCollectionFactory
      * @param \Violet\VioletConnect\Model\VioletEntityFactory $violetEntityFactory
      * @param \Magento\Framework\Encryption\EncryptorInterface $encryptor
+     * @param \Magento\Framework\App\ResourceConnection $resourceConnection
+     * @param \Magento\ConfigurableProduct\Model\Product\Type\Configurable $configurableType
+     * @param \Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\ConfigurableFactory $configurableResourceFactory
+     * @param \Magento\Catalog\Model\ProductFactory $productFactory
+     * @param \Magento\Sales\Api\ShipmentRepositoryInterface $shipmentRepository
+     * @param \Magento\Framework\Api\SearchCriteriaBuilder $searchCriteriaBuilder
      */
     public function __construct(
         \Psr\Log\LoggerInterface $logger,
@@ -63,7 +93,13 @@ class VioletRepository implements VioletRepositoryInterface
         \Magento\Catalog\Model\Product\Visibility $productVisibility,
         \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $productCollectionFactory,
         \Violet\VioletConnect\Model\VioletEntityFactory $violetEntityFactory,
-        \Magento\Framework\Encryption\EncryptorInterface $encryptor
+        \Magento\Framework\Encryption\EncryptorInterface $encryptor,
+        \Magento\Framework\App\ResourceConnection $resourceConnection,
+        \Magento\ConfigurableProduct\Model\Product\Type\Configurable $configurableType,
+        \Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\ConfigurableFactory $configurableResourceFactory,
+        \Magento\Catalog\Model\ProductFactory $productFactory,
+        \Magento\Sales\Api\ShipmentRepositoryInterface $shipmentRepository,
+        \Magento\Framework\Api\SearchCriteriaBuilder $searchCriteriaBuilder
     ) {
         $this->logger = $logger;
         $this->productRepository = $productRepository;
@@ -72,6 +108,12 @@ class VioletRepository implements VioletRepositoryInterface
         $this->productCollectionFactory = $productCollectionFactory;
         $this->violetEntityFactory = $violetEntityFactory;
         $this->encryptor = $encryptor;
+        $this->resourceConnection = $resourceConnection;
+        $this->configurableType = $configurableType;
+        $this->configurableResourceFactory = $configurableResourceFactory;
+        $this->productFactory = $productFactory;
+        $this->shipmentRepository = $shipmentRepository;
+        $this->searchCriteriaBuilder = $searchCriteriaBuilder;
     }
 
     /**
@@ -157,11 +199,8 @@ class VioletRepository implements VioletRepositoryInterface
     {
         $products = [];
 
-        $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-
         $product = $this->productRepository->get($sku);
-        $productTypeInstance = $objectManager->get('Magento\ConfigurableProduct\Model\Product\Type\Configurable');
-        $childProducts = $productTypeInstance->getUsedProducts($product);
+        $childProducts = $this->configurableType->getUsedProducts($product);
 
         foreach ($childProducts as $childProduct) {
             $products[] = $this->loadProduct($childProduct->getSku());
@@ -181,18 +220,14 @@ class VioletRepository implements VioletRepositoryInterface
      */
     public function skuParent($sku)
     {
-        $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-
         $childProduct = $this->loadProduct($sku);
 
-        $parentProductIds = $objectManager
-        ->create('Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\Configurable')
-        ->getParentIdsByChild($childProduct->getId());
+        $parentProductIds = $this->configurableResourceFactory->create()
+            ->getParentIdsByChild($childProduct->getId());
 
         // if parents exist
         if (!empty($parentProductIds)) {
-            $parentProduct = $objectManager
-            ->create('Magento\Catalog\Model\Product')->load($parentProductIds[0]);
+            $parentProduct = $this->productFactory->create()->load($parentProductIds[0]);
             return $this->loadProduct($parentProduct->getSku());
         } else {
             return $childProduct;
@@ -210,14 +245,9 @@ class VioletRepository implements VioletRepositoryInterface
      */
     public function orderShipments($orderId)
     {
-        $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-
-        $shipmentRepositoryInterface = $objectManager->get('Magento\Sales\Api\ShipmentRepositoryInterface');
-        $searchCriteriaBuilder = $objectManager->get('Magento\Framework\Api\SearchCriteriaBuilder');
-        $searchCriteria = $searchCriteriaBuilder->addFilter('order_id', $orderId)->create();
-
         try {
-            $shipments = $shipmentRepositoryInterface->getList($searchCriteria);
+            $searchCriteria = $this->searchCriteriaBuilder->addFilter('order_id', $orderId)->create();
+            $shipments = $this->shipmentRepository->getList($searchCriteria);
             return $shipments->getItems();
         } catch (\Exception $exception) {
             $this->logger->critical($exception->getMessage());
@@ -233,20 +263,24 @@ class VioletRepository implements VioletRepositoryInterface
     public function storeAdmin()
     {
         try {
-            $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-            $resource = $objectManager->get('Magento\Framework\App\ResourceConnection');
-            $connection = $resource->getConnection();
-            $tableName = $resource->getTableName('admin_user');
+            $connection = $this->resourceConnection->getConnection();
+            $tableName = $this->resourceConnection->getTableName('admin_user');
 
-            $sqlQuery = "select * from " . $tableName . " where is_active = 1 limit 1";
-            $results = $connection->fetchAll($sqlQuery);
-            $adminResult = $results[0];
-        
-            $admin = new StoreAdmin($results);
+            $select = $connection->select()
+                ->from($tableName, ['email', 'firstname', 'lastname'])
+                ->where('is_active = ?', 1)
+                ->limit(1);
+            $adminResult = $connection->fetchRow($select);
+
+            if (!$adminResult) {
+                return null;
+            }
+
+            $admin = new StoreAdmin();
             $admin->setEmailAddress($adminResult['email']);
             $admin->setFirstName($adminResult['firstname']);
             $admin->setLastName($adminResult['lastname']);
-    
+
             return $admin;
 
         } catch (\Exception $exception) {

@@ -6,6 +6,8 @@ use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\QuoteRepository;
 use Magento\Quote\Api\BillingAddressManagementInterface;
 use Magento\Framework\Exception\InputException;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Validator\EmailAddress as EmailAddressValidator;
 
 /**
  * Violet VioletGuestBillingAddressRepository
@@ -32,24 +34,30 @@ class VioletGuestBillingAddressRepository implements VioletGuestBillingAddressRe
      * @var QuoteAddressValidator
      */
     protected $addressValidator;
-   
+    /**
+     * @var EmailAddressValidator
+     */
+    private $emailValidator;
 
     /**
      * @param CartRepositoryInterface $quoteRepository
      * @param QuoteIdMaskFactory $quoteIdMaskFactory
      * @param BillingAddressManagementInterface $billingAddressManagement
      * @param QuoteAddressValidator $addressValidator Address validator.
+     * @param EmailAddressValidator $emailValidator
      */
     public function __construct(
         \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
         \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory,
         \Magento\Quote\Api\BillingAddressManagementInterface $billingAddressManagement,
-        \Magento\Quote\Model\QuoteAddressValidator $addressValidator
+        \Magento\Quote\Model\QuoteAddressValidator $addressValidator,
+        EmailAddressValidator $emailValidator
     ) {
         $this->quoteRepository = $quoteRepository;
         $this->quoteIdMaskFactory = $quoteIdMaskFactory;
         $this->billingAddressManagement = $billingAddressManagement;
         $this->addressValidator = $addressValidator;
+        $this->emailValidator = $emailValidator;
     }
 
     /**
@@ -70,19 +78,42 @@ class VioletGuestBillingAddressRepository implements VioletGuestBillingAddressRe
         }
 
         $quoteIdMask = $this->quoteIdMaskFactory->create()->load($cartId, 'masked_id');
+        if (!$quoteIdMask->getQuoteId()) {
+            throw new NoSuchEntityException(__('No such cart exists.'));
+        }
 
         // load the quote using the unmasked ID
         $quote = $this->quoteRepository->get($quoteIdMask->getQuoteId());
 
+        if (!$quote->getCustomerIsGuest()) {
+            throw new InputException(__('Only guest carts are supported by this endpoint.'));
+        }
+
         // extract the items before saving the guest cart
         $items = $quote->getItems();
 
-         // validate the address
-         $this->addressValidator->validateForCart($quote, $address);
+        // validate the address
+        $this->addressValidator->validateForCart($quote, $address);
+
+        // validate the email explicitly before persisting it onto the quote
+        $newEmail = $address->getEmail();
+        if (!is_string($newEmail) || $newEmail === '' || !$this->emailValidator->isValid($newEmail)) {
+            throw new InputException(__('A valid email address is required.'));
+        }
+
+        // do not silently replace an email already associated with a quote that has items —
+        // that would allow an arbitrary-email-on-cart primitive via the Violet admin token
+        $existingEmail = $quote->getCustomerEmail();
+        if (is_string($existingEmail) && $existingEmail !== ''
+            && strcasecmp($existingEmail, $newEmail) !== 0
+            && !empty($items)
+        ) {
+            throw new InputException(__('Cart is already associated with a different email.'));
+        }
 
         // apply billing address and customer email to quote
         $quote->setBillingAddress($address);
-        $quote->setCustomerEmail($address->getEmail());
+        $quote->setCustomerEmail($newEmail);
 
         // if requested apply billing address as shipping address
         if ($useForShipping) {

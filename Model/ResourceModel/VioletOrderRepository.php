@@ -49,6 +49,10 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
      * @var Registry
      */
     private $registry;
+    /**
+     * @var \Violet\VioletConnect\Model\Security\PriceGuard
+     */
+    private $priceGuard;
 
 
     /**
@@ -59,6 +63,7 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
      * @param StoreManagerInterface $storeManager
      * @param ProductRepository $productRepository
      * @param Registry $registry
+     * @param \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
      */
     public function __construct(
         \Magento\Quote\Model\QuoteManagement $quoteManagement,
@@ -68,6 +73,7 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
         \Magento\Store\Model\StoreManagerInterface $storeManager,
         \Magento\Catalog\Model\ProductRepository $productRepository,
         \Magento\Framework\Registry $registry,
+        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
     ) {
         $this->quoteManagement = $quoteManagement;
         $this->quoteRepository = $quoteRepository;
@@ -76,6 +82,7 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
         $this->storeManager = $storeManager;
         $this->productRepository = $productRepository;
         $this->registry = $registry;
+        $this->priceGuard = $priceGuard;
     }
 
 
@@ -95,8 +102,10 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
  
         // add items in quote
         foreach($violetCart->getItems() as $item) {
-            $product=$this->productRepository->get($item->getSku());
-            if ($item->getPrice() !== null && is_numeric($item->getPrice())) { 
+            // forceReload=true: avoid mutating the SKU-cached Product instance shared by other code paths
+            $product = $this->productRepository->get($item->getSku(), false, null, true);
+            if ($item->getPrice() !== null && is_numeric($item->getPrice())) {
+                $this->priceGuard->assertItemPrice($item->getPrice(), $product);
                 $product->setPrice($item->getPrice());
             }
             $quote->addProduct(
@@ -170,8 +179,10 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
             // add items in quote
             if ($violetCart->getItems() !== null) {
                 foreach($violetCart->getItems() as $item) {
-                    $product=$this->productRepository->get($item->getSku());
-                    if ($item->getPrice() !== null && is_numeric($item->getPrice())) { 
+                    // forceReload=true: avoid mutating the SKU-cached Product instance shared by other code paths
+                    $product = $this->productRepository->get($item->getSku(), false, null, true);
+                    if ($item->getPrice() !== null && is_numeric($item->getPrice())) {
+                        $this->priceGuard->assertItemPrice($item->getPrice(), $product);
                         $product->setPrice($item->getPrice());
                     }
                     $quote->addProduct(
@@ -240,12 +251,14 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
         $_customShippingInfo = array();
 
         if ($_hasShippingPrice) {
+            $this->priceGuard->assertShippingAmount($addressInformation->getShippingMethodPrice());
             $_customShippingInfo["shipping_price"] = $addressInformation->getShippingMethodPrice();
         }
         if ($_hasShippingDescription) {
             $_customShippingInfo["shipping_description"] = $addressInformation->getShippingMethodDescription();
         }
         if ($violetCart->getTaxAmount() !== null && is_numeric($violetCart->getTaxAmount())) {
+            $this->priceGuard->assertTaxAmount($violetCart->getTaxAmount());
             $_customShippingInfo["tax_amount"] = $violetCart->getTaxAmount();
         }
         return json_encode($_customShippingInfo);

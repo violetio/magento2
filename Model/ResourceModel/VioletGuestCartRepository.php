@@ -6,6 +6,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Framework\Exception\InputException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Registry;
 use Psr\Log\LoggerInterface;
 use Violet\VioletConnect\Model\Violet;
@@ -157,11 +158,19 @@ class VioletGuestCartRepository implements VioletGuestCartRepositoryInterface
         }
 
         $quoteIdMask = $this->quoteIdMaskFactory->create()->load($cartId, 'masked_id');
+        if (!$quoteIdMask->getQuoteId()) {
+            throw new NoSuchEntityException(__('No such cart exists.'));
+        }
 
         // load the quote using the unmasked ID
         $quote = $this->quoteRepository->get($quoteIdMask->getQuoteId());
 
-        // delete the quote
+        // only guest quotes may be deleted via this endpoint — a masked_id pointing at
+        // a customer quote would indicate data corruption and must not cause data loss
+        if (!$quote->getCustomerIsGuest()) {
+            throw new InputException(__('Only guest carts can be deleted through this endpoint.'));
+        }
+
         $this->quoteRepository->delete($quote);
 
         return $cartId;

@@ -2,145 +2,143 @@
 
 namespace Violet\VioletConnect\Controller\Adminhtml\CreateApiUser;
 
+use Magento\Backend\App\Action;
+use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
-use Magento\Framework\App\Request\InvalidRequestException;
-use Magento\Framework\App\RequestInterface;
-use Magento\Framework\Controller\ResultFactory;
-use Magento\Framework\App\Bootstrap;
-use Magento\Framework\App\CsrfAwareActionInterface;
+use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\Controller\Result\JsonFactory;
+use Magento\Framework\Oauth\Helper\Oauth as OauthHelper;
+use Magento\Integration\Model\AuthorizationService;
+use Magento\Integration\Model\IntegrationFactory;
+use Magento\Integration\Model\OauthService;
+use Magento\Integration\Model\Oauth\TokenFactory;
+use Magento\Store\Model\ScopeInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Violet API User Creation
  *
- * create and authorizes Violet REST API User then
- * notifies Violet of credentials
- *
- * @copyright  2018 Violet.io, Inc.
- * @since      1.0.1
+ * Creates and authorizes a Violet REST API user, then returns the
+ * generated credentials to the admin UI.
  */
-class Create extends \Magento\Framework\App\Action\Action implements HttpPostActionInterface, CsrfAwareActionInterface
+class Create extends Action implements HttpPostActionInterface
 {
-    private $integrationName = 'Violet';
-    private $integrationEmail = 'integrations@violet.io';
-    private $vClient;
-    private $scopeConfig;
+    public const ADMIN_RESOURCE = 'Violet_VioletConnect::createapiuser';
+
+    private const INTEGRATION_NAME = 'Violet';
+    private const INTEGRATION_EMAIL = 'integrations@violet.io';
+
+    private ScopeConfigInterface $scopeConfig;
+    private JsonFactory $jsonFactory;
+    private IntegrationFactory $integrationFactory;
+    private OauthService $oauthService;
+    private AuthorizationService $authorizationService;
+    private TokenFactory $tokenFactory;
+    private OauthHelper $oauthHelper;
+    private LoggerInterface $logger;
 
     public function __construct(
-        \Magento\Framework\App\Action\Context $context,
-        \Violet\VioletConnect\Helper\Client $vClient,
-        \Magento\Framework\App\Config\ScopeConfigInterface $scopeInterface
+        Context $context,
+        ScopeConfigInterface $scopeConfig,
+        JsonFactory $jsonFactory,
+        IntegrationFactory $integrationFactory,
+        OauthService $oauthService,
+        AuthorizationService $authorizationService,
+        TokenFactory $tokenFactory,
+        OauthHelper $oauthHelper,
+        LoggerInterface $logger
     ) {
-
         parent::__construct($context);
-        $this->vClient = $vClient;
-        $this->scopeConfig = $scopeInterface;
-    }
-
-    public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException
-    {
-        return null;
-    }
-
-    public function validateForCsrf(RequestInterface $request): ?bool
-    {
-        return true;
+        $this->scopeConfig = $scopeConfig;
+        $this->jsonFactory = $jsonFactory;
+        $this->integrationFactory = $integrationFactory;
+        $this->oauthService = $oauthService;
+        $this->authorizationService = $authorizationService;
+        $this->tokenFactory = $tokenFactory;
+        $this->oauthHelper = $oauthHelper;
+        $this->logger = $logger;
     }
 
     public function execute()
     {
-        $this->createIntegration();
+        $result = $this->jsonFactory->create();
+        try {
+            $this->createOrRotateIntegration();
+            return $result->setData(['success' => true]);
+        } catch (\Exception $e) {
+            $this->logger->critical('Violet: failed to create/rotate integration', ['exception' => $e]);
+            return $result->setHttpResponseCode(500)
+                ->setData(['success' => false, 'message' => __('Unable to create Violet integration.')]);
+        }
     }
 
-  /**
-   * Create new Integration
-   */
-    private function createIntegration()
+    private function createOrRotateIntegration(): void
     {
-        $bootstrap = Bootstrap::create(BP, $_SERVER);
-        $objectManager = $bootstrap->getObjectManager();
-        $storeManager = $objectManager->get('Magento\Store\Model\StoreManagerInterface');
-
-        // check for existing violet integration
-        $existingIntegration = $objectManager->get('Magento\Integration\Model\IntegrationFactory')
-        ->create()->load($this->integrationName, 'name')->getData();
+        $existingIntegration = $this->integrationFactory->create()
+            ->load(self::INTEGRATION_NAME, 'name')
+            ->getData();
 
         if (empty($existingIntegration)) {
-            $integrationData =  [
-            'name' => $this->integrationName,
-            'email' => $this->integrationEmail,
-            'status' => '1',
-            'endpoint' => $this->getVioletApiPath(),
-            'setup_type' => '0'
-            ];
-
-            try {
-                  // Create Integration
-                  $integrationFactory = $objectManager->get('Magento\Integration\Model\IntegrationFactory')->create();
-                  $integration = $integrationFactory->setData($integrationData);
-                  $integration->save();
-                  $integrationId = $integration->getId();
-                  $consumerName = 'Integration' . $integrationId;
-
-                  // Create Consumer
-                  $oauthService = $objectManager->get('Magento\Integration\Model\OauthService');
-                  $consumer = $oauthService->createConsumer(['name' => $consumerName]);
-                  $consumerId = $consumer->getId();
-                  $integration->setConsumerId($consumer->getId());
-                  $integration->save();
-
-                  // Grant Permissions
-                  $authrizeService = $objectManager->get('Magento\Integration\Model\AuthorizationService');
-                  $authrizeService->grantAllPermissions($integrationId);
-
-                  // Activate and Authorize
-                  $token = $objectManager->get('Magento\Integration\Model\Oauth\Token');
-                  $uri = $token->createVerifierToken($consumerId);
-                  $token->setType('access');
-                  $token->save();
-     
-            } catch (\Exception $e) {
-                // pass
-            }
-        } else {
-            $token = $objectManager->get('Magento\Integration\Model\Oauth\Token');
-            $token->loadByConsumerIdAndUserType($existingIntegration['consumer_id'], 1);
-            if ($token != null && !empty($token->getData())) {
-                $oauthHelper = $objectManager->get('Magento\Framework\Oauth\Helper\Oauth');
-
-                $token->setToken($oauthHelper->generateToken());
-                $token->setSecret($oauthHelper->generateTokenSecret());
-                $token->setVerifier($oauthHelper->generateVerifier());
-                $token->save();
-            } else {
-                $token = $objectManager->get('Magento\Integration\Model\Oauth\Token');
-                $token->createVerifierToken($existingIntegration['consumer_id']);
-                $token->setType('access');
-                $token->save();
-            }
+            $this->createIntegration();
+            return;
         }
+
+        $this->rotateToken((int) $existingIntegration['consumer_id']);
     }
 
-  /**
-   * Get Violet API Path
-   */
-    private function getVioletApiPath()
+    private function createIntegration(): void
     {
-        $testMode = $this->scopeConfig->getValue(
-            'violet/env/violet_testmode',
-            \Magento\Store\Model\ScopeInterface::SCOPE_STORE
-        );
+        $integration = $this->integrationFactory->create()->setData([
+            'name' => self::INTEGRATION_NAME,
+            'email' => self::INTEGRATION_EMAIL,
+            'status' => '1',
+            'endpoint' => $this->getVioletApiPath(),
+            'setup_type' => '0',
+        ]);
+        $integration->save();
+        $integrationId = (int) $integration->getId();
 
-        $pathOverride = $this->scopeConfig->getValue(
-            'violet/env/violet_apipath',
-            \Magento\Store\Model\ScopeInterface::SCOPE_STORE
-        );
+        $consumer = $this->oauthService->createConsumer(['name' => 'Integration' . $integrationId]);
+        $integration->setConsumerId($consumer->getId());
+        $integration->save();
 
-        if ($pathOverride !== null && strlen($pathOverride) >= 1) {
-            return $pathOverride;
-        } else if ($testMode !== '0') {
-            return 'https://sandbox-api.violet.io/v1/';
-        } else {
-            return 'https://api.violet.io/v1/';
+        $this->authorizationService->grantAllPermissions($integrationId);
+
+        $token = $this->tokenFactory->create();
+        $token->createVerifierToken((int) $consumer->getId());
+        $token->setType('access');
+        $token->save();
+    }
+
+    private function rotateToken(int $consumerId): void
+    {
+        $token = $this->tokenFactory->create();
+        $token->loadByConsumerIdAndUserType($consumerId, 1);
+
+        if (!empty($token->getData())) {
+            $token->setToken($this->oauthHelper->generateToken());
+            $token->setSecret($this->oauthHelper->generateTokenSecret());
+            $token->setVerifier($this->oauthHelper->generateVerifier());
+            $token->save();
+            return;
         }
+
+        $token = $this->tokenFactory->create();
+        $token->createVerifierToken($consumerId);
+        $token->setType('access');
+        $token->save();
+    }
+
+    private function getVioletApiPath(): string
+    {
+        $pathOverride = $this->scopeConfig->getValue('violet/env/violet_apipath', ScopeInterface::SCOPE_STORE);
+        if (is_string($pathOverride) && $pathOverride !== ''
+            && \Violet\VioletConnect\Model\Config\Backend\ApiPath::isAllowed($pathOverride)
+        ) {
+            return $pathOverride;
+        }
+
+        $testMode = $this->scopeConfig->getValue('violet/env/violet_testmode', ScopeInterface::SCOPE_STORE);
+        return $testMode !== '0' ? 'https://sandbox-api.violet.io/v1/' : 'https://api.violet.io/v1/';
     }
 }
