@@ -74,10 +74,11 @@ class BeforeSalesOrderPlaced implements ObserverInterface
                     $_hasTaxAmount = $this->hasTaxAmount($shippingInfo);
         
                     // override the shipping price if a custom price has been provided.
-                    // Since 1.4.7 the guest-cart shipping-information route puts Violet's price on
-                    // the selected shipping rate and stores no shipping_price, so Magento computes
-                    // those totals itself. Only the single-call routes, POST /V1/violet/orders and
-                    // POST /V1/violet/guest-carts, still store shipping_price and tax_amount here.
+                    // Since 1.4.7 the guest-cart shipping-information route stores no shipping_price:
+                    // Violet's price goes on the selected shipping rate (ApplyVioletShippingPrice)
+                    // and Magento computes those totals itself. Only the single-call routes,
+                    // POST /V1/violet/orders and POST /V1/violet/guest-carts, still store
+                    // shipping_price and tax_amount here.
                     if ($_hasShippingPrice || $_hasTaxAmount) {
 
                         // defense-in-depth: re-validate the values pulled from ext_shipping_info

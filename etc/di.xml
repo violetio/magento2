@@ -7,4 +7,7 @@
     <preference for="Violet\VioletConnect\Api\VioletGuestShippingInformationRepositoryInterface" type="Violet\VioletConnect\Model\ResourceModel\VioletGuestShippingInformationRepository" />
     <preference for="Violet\VioletConnect\Api\VioletGuestCartRepositoryInterface" type="Violet\VioletConnect\Model\ResourceModel\VioletGuestCartRepository" />
     <preference for="Violet\VioletConnect\Api\VioletOrderRepositoryInterface" type="Violet\VioletConnect\Model\ResourceModel\VioletOrderRepository" />
+    <type name="Magento\Quote\Model\Quote\Address">
+        <plugin name="violet_apply_violet_shipping_price" type="Violet\VioletConnect\Plugin\Quote\Address\ApplyVioletShippingPrice" />
+    </type>
 </config>
