@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.7
+
+### Fixed
+
+- Shipping on Violet orders is now taxed the way Magento taxes its own shipping rates. The shipping price Violet sends through the guest-cart shipping-information route is applied to the selected shipping rate, so Magento splits it into shipping excluding and including tax, applies the store's shipping tax class and the destination's rates, and computes the order totals itself. Previously the price was copied into both the excluding- and including-tax fields when the order was placed, so stores that charge VAT on shipping recorded no VAT on shipping. On stores that tax shipping, shipping tax was also calculated on Magento's own rate rather than on Violet's price, and the grand total counted it on top. The guest-cart totals route now returns the same Magento-calculated figures.
+- Item prices on stores whose catalog prices include tax. The billing-address and shipping-information routes each copied every item's tax-exclusive price into a custom price, which Magento then read as tax-inclusive, so a £35.00 item was recorded at £24.31. They no longer touch item prices. Items added from the catalog keep Magento's own pricing.
+- Prices Violet sets for custom items (the Violet cart-items route and `POST /V1/violet/guest-carts`) are stored as Magento custom prices when the item is added. Before, a custom item reverted to its catalog price if another item was added after it.
+
+### Changed
+
+- The `sales_order_place_before` observer logs failures with the quote id, order increment id and exception class and location, instead of the exception message.
+- `POST /V1/violet/orders` and `POST /V1/violet/guest-carts` still apply the shipping price and tax amount they receive when the order is placed, as before.
+
+On stores with no tax rules, orders give the same totals as in 1.4.6, apart from the custom-item fix above. Orders placed before upgrading are not changed.
+
 ## 1.4.6
 
 ### Security

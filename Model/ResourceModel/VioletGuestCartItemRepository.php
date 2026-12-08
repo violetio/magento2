@@ -5,6 +5,7 @@ use Violet\VioletConnect\Api\VioletGuestCartItemRepositoryInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\QuoteRepository;
 use Magento\Framework\Exception\InputException;
+use Violet\VioletConnect\Model\Quote\VioletItemPrice;
 
 /**
  * Violet VioletGuestCartItemRepository
@@ -84,22 +85,16 @@ class VioletGuestCartItemRepository implements VioletGuestCartItemRepositoryInte
         // load the quote using the unmasked ID
         $quote = $this->quoteRepository->get($quoteIdMask->getQuoteId());
 
+         // Item prices are not re-frozen here: an item Violet priced keeps the custom price set when
+         // it was added (below), and a catalog-priced item keeps catalog pricing. Copying
+         // $item->getPrice() into the custom price, as earlier versions did, froze the tax-exclusive
+         // figure that CommonTaxCollector::updateItemTaxInfo() leaves in `price`.
          $skuExists = false;
          foreach ($quote->getItems() as $item) {
             if ($item->getSku() == $cartItem->getSku()) {
-                // set the custom price on the item and save it
                 $item->setQty(intval($cartItem->getQty()));
-                $item->setCustomPrice($item->getPrice());
-                $item->setOriginalCustomPrice($item->getPrice());
-                $item->getProduct()->setIsSuperMode(true);
                 $item->save();
                 $skuExists = true;
-            } else {
-                // re-enforce the custom price and save it
-                $item->setCustomPrice($item->getPrice());
-                $item->setOriginalCustomPrice($item->getPrice());
-                $item->getProduct()->setIsSuperMode(true);
-                $item->save(); 
             }
          }
 
@@ -120,10 +115,15 @@ class VioletGuestCartItemRepository implements VioletGuestCartItemRepositoryInte
             }
 
             // add the product to the quote
-            $quote->addProduct(
+            $quoteItem = $quote->addProduct(
                 $product,
                 intval($cartItem->getQty())
             );
+
+            // keep Violet's price on later requests, which reload the product at its catalog price
+            if ($cartItem->getPrice() !== null && $quoteItem instanceof \Magento\Quote\Model\Quote\Item) {
+                VioletItemPrice::apply($quoteItem, $cartItem->getPrice());
+            }
         }
 
         // save before collecting totals to prevent custom pricing from be overridden

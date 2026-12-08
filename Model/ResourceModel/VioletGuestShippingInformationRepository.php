@@ -3,8 +3,11 @@ namespace Violet\VioletConnect\Model\ResourceModel;
 
 use Violet\VioletConnect\Api\VioletGuestShippingInformationRepositoryInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\Quote\Address;
 use Magento\Quote\Model\QuoteRepository;
 use Magento\Framework\Exception\InputException;
+use Psr\Log\LoggerInterface;
 
 
 /**
@@ -31,20 +34,28 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
      */
     private $priceGuard;
 
+    /**
+     * @var LoggerInterface
+     */
+    private $logger;
+
 
     /**
      * @param CartRepositoryInterface $quoteRepository
      * @param QuoteIdMaskFactory $quoteIdMaskFactory
      * @param \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
+     * @param LoggerInterface $logger
      */
     public function __construct(
         \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
         \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory,
-        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
+        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard,
+        LoggerInterface $logger
     ) {
         $this->quoteRepository = $quoteRepository;
         $this->quoteIdMaskFactory = $quoteIdMaskFactory;
         $this->priceGuard = $priceGuard;
+        $this->logger = $logger;
     }
 
     /**
@@ -66,7 +77,12 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
         // load the quote using the unmasked ID
         $quote = $this->quoteRepository->get($quoteIdMask->getQuoteId());
 
-        $items = $quote->getItems();
+        // validate the shipping price before anything is saved
+        $shippingPrice = null;
+        if ($this->addressHasShippingPrice($addressInformation)) {
+            $shippingPrice = $addressInformation->getShippingMethodPrice();
+            $this->priceGuard->assertShippingAmount($shippingPrice);
+        }
 
         $address = $addressInformation->getShippingAddress();
 
@@ -74,24 +90,23 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
 
         $quote->save();
 
-        if ($items !== null) {
-            foreach($items as $item) {
-                $item->setCustomPrice($item->getPrice());
-                $item->setOriginalCustomPrice($item->getPrice());
-                $item->getProduct()->setIsSuperMode(true);
-                $item->save();
-            }
-        }
+        // Item prices are left to Magento: see VioletGuestBillingAddressRepository::assign().
 
         $carrierCode = $addressInformation->getShippingCarrierCode();
         $address->setLimitCarrier($carrierCode);
         $methodCode = $addressInformation->getShippingMethodCode();
         $quote->setIsMultiShipping(false);
 
+        $shippingMethod = $carrierCode . '_' . $methodCode;
         $shippingAddress=$quote->getShippingAddress();
         $shippingAddress->setCollectShippingRates(true)
                         ->collectShippingRates()
-                        ->setShippingMethod($carrierCode . '_' . $methodCode); //shipping method
+                        ->setShippingMethod($shippingMethod); //shipping method
+
+        if ($shippingPrice !== null) {
+            $this->applyShippingPriceToRate($quote, $shippingAddress, $shippingMethod, $shippingPrice);
+        }
+
         $quote->setPaymentMethod('violet'); //payment method
 
         // compose and apply custom shipping info if any exists
@@ -105,28 +120,56 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
          return $quote;
     }
 
+    /**
+     * Put the shipping price Violet sends on the selected shipping rate, so that Magento treats
+     * it exactly as it treats a carrier's own rate price: in the store's shipping-price basis
+     * (Tax > Calculation Settings > Shipping Prices), in base currency, and taxed with the
+     * shipping tax class and the destination's rates. Magento computes every total from it.
+     *
+     * Relies on Magento core (the same in 2.4.6 to 2.4.9 and 2.4-develop):
+     * - Quote\Model\Quote\Address\Total\Shipping::collect() sets shipping_amount and
+     *   base_shipping_amount from the selected rate's getPrice().
+     * - Quote\Model\Quote\Address::collectShippingRates() returns early while
+     *   collect_shipping_rates is off (collectShippingRates() above turns it off), so the stored
+     *   rate keeps this price through every later totals pass: Payment::importData() and
+     *   QuoteManagement::placeOrder() in VioletGuestCartRepository::placeOrder().
+     * - Tax\Model\Sales\Total\Quote\CommonTaxCollector::getShippingDataObject() and
+     *   processShippingTaxInfo() split it into shipping excl./incl. tax and shipping tax.
+     *
+     * @param Quote $quote
+     * @param Address $shippingAddress
+     * @param string $shippingMethod carrier_method code
+     * @param float|string $shippingPrice
+     * @return void
+     */
+    private function applyShippingPriceToRate(Quote $quote, Address $shippingAddress, $shippingMethod, $shippingPrice)
+    {
+        foreach ($shippingAddress->getAllShippingRates() as $rate) {
+            if ($rate->getCode() === $shippingMethod) {
+                $rate->setPrice((float) $shippingPrice);
+                return;
+            }
+        }
+
+        // No rate for the selected method: Magento refuses to place the order
+        // ("The shipping method is missing"), as it did before this price was applied here.
+        $this->logger->warning(
+            'Violet shipping-information: no shipping rate for the selected method, shipping price not applied (quoteId='
+            . $quote->getId() . ', method=' . $shippingMethod . ')'
+        );
+    }
+
 
     /**
+     * The shipping price is applied to the selected rate (applyShippingPriceToRate), so only the
+     * description is stored. BeforeSalesOrderPlaced applies it to the order.
+     *
      * @param VioletShippingInformation $addressInformation
      */
     private function composeExtShippingInfo(\Violet\VioletConnect\Model\Data\VioletShippingInformation $addressInformation) {
-        $_hasShippingPrice = $this->addressHasShippingPrice($addressInformation);
-        $_hasShippingDescription = $this->addressHasShippingDescription($addressInformation);
+        if (!$this->addressHasShippingDescription($addressInformation)) return null;
 
-        // if no price or description then ext shipping info is null
-        if (!$_hasShippingPrice && !$_hasShippingDescription) return null;
-
-        $_customShippingInfo = array();
-
-        if ($_hasShippingPrice) {
-            $this->priceGuard->assertShippingAmount($addressInformation->getShippingMethodPrice());
-            $_customShippingInfo["shipping_price"] = $addressInformation->getShippingMethodPrice();
-        }
-        if ($_hasShippingDescription) {
-            $_customShippingInfo["shipping_description"] = $addressInformation->getShippingMethodDescription();
-        }
-
-        return json_encode($_customShippingInfo);
+        return json_encode(["shipping_description" => $addressInformation->getShippingMethodDescription()]);
     }
 
      /**

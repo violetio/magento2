@@ -122,15 +122,12 @@ class VioletGuestBillingAddressRepository implements VioletGuestBillingAddressRe
 
         $quote->save();
 
-        // reinforce the custom prices
-        if ($items !== null) {
-            foreach($items as $item) {
-                $item->setCustomPrice($item->getPrice());
-                $item->setOriginalCustomPrice($item->getPrice());
-                $item->getProduct()->setIsSuperMode(true);
-                $item->save();
-            }
-        }
+        // Item prices are left to Magento. Items Violet priced already carry their price as a
+        // Magento custom price (set when they were added); catalog-priced items keep catalog
+        // pricing, as in Magento's own checkout. Copying $item->getPrice() into the custom price
+        // here, as earlier versions did, froze the tax-exclusive figure that
+        // CommonTaxCollector::updateItemTaxInfo() leaves in `price`, which Magento then read as
+        // tax-inclusive on stores whose catalog prices include tax.
 
         // // Collect Totals & Save Quote
         $quote->collectTotals()->save();
