@@ -7,6 +7,7 @@ use Magento\Quote\Model\QuoteRepository;
 use Magento\Framework\Exception\InputException;
 use Psr\Log\LoggerInterface;
 use Violet\VioletConnect\Model\Quote\VioletShippingRate;
+use Magento\Quote\Model\Cart\ShippingMethodConverter;
 
 
 /**
@@ -38,23 +39,31 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
      */
     private $logger;
 
+    /**
+     * @var ShippingMethodConverter
+     */
+    private $shippingMethodConverter;
+
 
     /**
      * @param CartRepositoryInterface $quoteRepository
      * @param QuoteIdMaskFactory $quoteIdMaskFactory
      * @param \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
      * @param LoggerInterface $logger
+     * @param ShippingMethodConverter $shippingMethodConverter
      */
     public function __construct(
         \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
         \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory,
         \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        ShippingMethodConverter $shippingMethodConverter
     ) {
         $this->quoteRepository = $quoteRepository;
         $this->quoteIdMaskFactory = $quoteIdMaskFactory;
         $this->priceGuard = $priceGuard;
         $this->logger = $logger;
+        $this->shippingMethodConverter = $shippingMethodConverter;
     }
 
     /**
@@ -97,29 +106,35 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
         $quote->setIsMultiShipping(false);
 
         $shippingMethod = $carrierCode . '_' . $methodCode;
+        $description = $this->addressHasShippingDescription($addressInformation)
+            ? $addressInformation->getShippingMethodDescription()
+            : null;
 
-        // Keep Violet's price for the selected method before rates are collected: the
-        // ApplyVioletShippingPrice plugin gives it to that method's rate whenever Magento builds
-        // the rates, here and on any later rebuild, and Magento computes every total from it.
-        $quote->setExtShippingInfo(VioletShippingRate::compose(
-            $shippingMethod,
-            $shippingPrice,
-            $this->addressHasShippingDescription($addressInformation)
-                ? $addressInformation->getShippingMethodDescription()
-                : null
-        ));
-
+        // Collect Magento's own rates first (any earlier Violet price is dropped here).
+        $quote->setExtShippingInfo(VioletShippingRate::compose($shippingMethod, null, $description));
         $shippingAddress=$quote->getShippingAddress();
         $shippingAddress->setCollectShippingRates(true)
                         ->collectShippingRates()
                         ->setShippingMethod($shippingMethod); //shipping method
 
-        if ($shippingPrice !== null && !$this->hasLiveRate($shippingAddress, $shippingMethod)) {
-            // Magento refuses to place the order ("The shipping method is missing"), as before.
-            $this->logger->warning(
-                'Violet shipping-information: no shipping rate for the selected method, shipping price not applied (quoteId='
-                . $quote->getId() . ', method=' . $shippingMethod . ')'
-            );
+        if ($shippingPrice !== null) {
+            $rate = $this->findLiveRate($shippingAddress, $shippingMethod);
+            if (!$rate) {
+                // Magento refuses to place the order ("The shipping method is missing"), as before.
+                $this->logger->warning(
+                    'Violet shipping-information: no shipping rate for the selected method, shipping price not applied (quoteId='
+                    . $quote->getId() . ', method=' . $shippingMethod . ')'
+                );
+            } elseif (!$this->isMagentoQuote($rate, $quote, $shippingPrice)) {
+                // Violet chose its own price: keep it for the selected method and rebuild the rates.
+                // The ApplyVioletShippingPrice plugin gives it to that method's rate whenever Magento
+                // builds the rates, here and on any later rebuild, and Magento computes every total
+                // from it, reading it in the store's shipping-price basis.
+                $quote->setExtShippingInfo(VioletShippingRate::compose($shippingMethod, $shippingPrice, $description));
+                $shippingAddress->setCollectShippingRates(true)
+                                ->collectShippingRates()
+                                ->setShippingMethod($shippingMethod);
+            }
         }
 
         $quote->setPaymentMethod('violet'); //payment method
@@ -133,16 +148,42 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
     }
 
     /**
-     * Whether the address has a current (not deleted) rate for the method.
+     * The address's current (not deleted) rate for the method, if any.
      *
      * @param \Magento\Quote\Model\Quote\Address $shippingAddress
      * @param string $shippingMethod
-     * @return bool
+     * @return \Magento\Quote\Model\Quote\Address\Rate|null
      */
-    private function hasLiveRate($shippingAddress, $shippingMethod)
+    private function findLiveRate($shippingAddress, $shippingMethod)
     {
         foreach ($shippingAddress->getAllShippingRates() as $rate) {
             if ($rate->getCode() === $shippingMethod) {
+                return $rate;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether Violet's price is Magento's own quote for this rate and address.
+     *
+     * Violet prices Magento shipping methods from Magento's own quote, worked out by this same
+     * converter (the estimate-shipping-methods route), and sends that price back: usually the
+     * price including tax for the shopper's address, which is not the store's shipping-price
+     * basis when shipping prices are entered excluding tax or tax differs by destination. When
+     * Violet's price is any of Magento's own figures for the rate, Magento's rate is kept as it
+     * is, so the order matches Magento's own checkout in every tax configuration.
+     *
+     * @param \Magento\Quote\Model\Quote\Address\Rate $rate
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param float|string $price
+     * @return bool
+     */
+    private function isMagentoQuote($rate, $quote, $price)
+    {
+        $method = $this->shippingMethodConverter->modelToDataObject($rate, $quote->getQuoteCurrencyCode());
+        foreach ([$method->getAmount(), $method->getPriceExclTax(), $method->getPriceInclTax()] as $quoted) {
+            if ($quoted !== null && abs((float) $quoted - (float) $price) < 0.005) {
                 return true;
             }
         }
