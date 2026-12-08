@@ -106,8 +106,8 @@ class VioletGuestCartItemRepository implements VioletGuestCartItemRepositoryInte
          // if the SKU does not yet exist in the cart add it
          if (!$skuExists) {
 
-            // load a fresh instance — ProductRepository caches by SKU, and we mutate price below;
-            // forceReload=true prevents attacker-chosen prices from bleeding across requests
+            // load a fresh instance, so the price check below compares against the stored catalog
+            // price rather than an instance already changed earlier in this request
             $product = $this->productRepository->get($cartItem->getSku(), false, null, true);
 
             // if a price is provided use this to override the default price

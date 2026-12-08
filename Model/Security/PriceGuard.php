@@ -19,8 +19,10 @@ use Magento\Store\Model\ScopeInterface;
  *
  * Bounds are admin-configurable under violet/security/*. Defaults are permissive
  * enough to preserve existing behavior for merchants that use Violet to apply
- * promotions, while blocking the headline attacks (negative amounts,
- * near-infinite overflow values, and 100%+ refunds).
+ * promotions, while always blocking negative and non-finite amounts. The shipping
+ * and tax caps are off unless configured, because an absolute amount means
+ * something different in every store currency. When a product has no catalog
+ * price, its item price is only checked for being non-negative and finite.
  */
 class PriceGuard
 {
@@ -33,8 +35,8 @@ class PriceGuard
     private const DEFAULT_MIN_PRICE_RATIO = 0.0;
     private const DEFAULT_MAX_PRICE_RATIO = 1000.0;
     private const DEFAULT_ALLOW_ZERO_PRICES = true;
-    private const DEFAULT_MAX_SHIPPING_AMOUNT = 100000.0;
-    private const DEFAULT_MAX_TAX_AMOUNT = 100000.0;
+    private const DEFAULT_MAX_SHIPPING_AMOUNT = 0.0;
+    private const DEFAULT_MAX_TAX_AMOUNT = 0.0;
 
     /** @var ScopeConfigInterface */
     private $scopeConfig;
@@ -59,7 +61,8 @@ class PriceGuard
         // Free items ($0) are a distinct policy dimension from the catalog-ratio floor:
         // a merchant may legitimately want "free gift" / promotional $0 items AND still
         // enforce a minimum-ratio floor on priced items. They are governed by separate toggles.
-        if ($value === 0.0) {
+        // prices that round to zero are zero prices (the row total is rounded to cents)
+        if (round($value, 2) == 0.0) {
             if (!$this->getBoolConfig(self::CONFIG_ALLOW_ZERO_PRICES, self::DEFAULT_ALLOW_ZERO_PRICES)) {
                 throw new InputException(__('Zero-price items are not allowed.'));
             }
@@ -79,13 +82,13 @@ class PriceGuard
 
         if ($minRatio > 0 && $ratio < $minRatio) {
             throw new InputException(
-                __('Item price is below the configured minimum (%1%% of catalog).', $minRatio * 100)
+                __('Item price is below the configured minimum (%1% of catalog).', $minRatio * 100)
             );
         }
 
         if ($maxRatio > 0 && $ratio > $maxRatio) {
             throw new InputException(
-                __('Item price exceeds the configured maximum (%1%% of catalog).', $maxRatio * 100)
+                __('Item price exceeds the configured maximum (%1% of catalog).', $maxRatio * 100)
             );
         }
     }
