@@ -13,7 +13,13 @@
 - The `sales_order_place_before` observer logs failures with the quote id, order increment id and exception class and location, instead of the exception message.
 - `POST /V1/violet/orders` and `POST /V1/violet/guest-carts` still apply the shipping price and tax amount they receive when the order is placed, as before.
 
-On stores with no tax rules, orders give the same totals as in 1.4.6, with two exceptions: the custom-item fix above, and cart rules that discount shipping, where the discount is now worked out on Violet's shipping price as Magento's own checkout would. Orders placed before upgrading are not changed.
+On stores with no tax rules, orders give the same totals as in 1.4.6, with three exceptions:
+
+- the custom-item fix above;
+- cart rules that discount shipping, where the discount is now worked out on Violet's shipping price as Magento's own checkout would;
+- carts changed after Violet's shipping call when Violet's price was Magento's own quote. Those now follow Magento's updated rate, for example a free-shipping coupon applied later, where 1.4.6 kept Violet's earlier price.
+
+Orders placed before upgrading are not changed.
 
 ## 1.4.6
 

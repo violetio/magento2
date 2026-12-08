@@ -168,11 +168,13 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
      * Whether Violet's price is Magento's own quote for this rate and address.
      *
      * Violet prices Magento shipping methods from Magento's own quote, worked out by this same
-     * converter (the estimate-shipping-methods route), and sends that price back: usually the
-     * price including tax for the shopper's address, which is not the store's shipping-price
-     * basis when shipping prices are entered excluding tax or tax differs by destination. When
-     * Violet's price is any of Magento's own figures for the rate, Magento's rate is kept as it
-     * is, so the order matches Magento's own checkout in every tax configuration.
+     * converter (the estimate-shipping-methods route): it shows and sends back price_incl_tax for
+     * the shopper's address, and picks methods by amount (the rate price in quote currency).
+     * price_incl_tax is not the store's shipping-price basis when shipping prices are entered
+     * excluding tax or tax differs by destination. When Violet's price is one of those two
+     * figures, Magento's rate is kept as it is, so the order matches Magento's own checkout.
+     * price_excl_tax is not matched: Violet never sends it, and on a store whose shipping prices
+     * include tax a Violet price equal to it is Violet's own, tax-inclusive price.
      *
      * @param \Magento\Quote\Model\Quote\Address\Rate $rate
      * @param \Magento\Quote\Model\Quote $quote
@@ -182,7 +184,7 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
     private function isMagentoQuote($rate, $quote, $price)
     {
         $method = $this->shippingMethodConverter->modelToDataObject($rate, $quote->getQuoteCurrencyCode());
-        foreach ([$method->getAmount(), $method->getPriceExclTax(), $method->getPriceInclTax()] as $quoted) {
+        foreach ([$method->getAmount(), $method->getPriceInclTax()] as $quoted) {
             if ($quoted !== null && abs((float) $quoted - (float) $price) < 0.005) {
                 return true;
             }
