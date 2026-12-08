@@ -69,7 +69,7 @@ class VioletGuestCartRepository implements VioletGuestCartRepositoryInterface
      * @param string $cartId The cart ID.
      * @return int incrementId
      */
-    public function placeOrder($cartId, \Magento\Quote\Api\Data\PaymentInterface $paymentMethod = null)
+    public function placeOrder($cartId, ?\Magento\Quote\Api\Data\PaymentInterface $paymentMethod = null)
     {
         if (!$cartId) {
             throw new InputException(

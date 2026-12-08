@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Supports PHP 8.4. Three parameters are now explicitly nullable (`placeOrder`'s `$paymentMethod` in the guest-cart repository and its interface, and the payment method's `isAvailable()`). PHP 8.4 deprecates implicitly nullable parameters, and Magento's error handler turns that into a fatal error, so 1.4.6 and earlier fail on 8.4. `composer.json` now allows PHP 8.4.
 - The `sales_order_place_before` observer logs failures with the quote id, order increment id and exception class and location, instead of the exception message.
 - `POST /V1/violet/orders` and `POST /V1/violet/guest-carts` still apply the shipping price and tax amount they receive when the order is placed, as before.
 
