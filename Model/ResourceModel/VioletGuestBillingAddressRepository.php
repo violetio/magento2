@@ -91,9 +91,6 @@ class VioletGuestBillingAddressRepository implements VioletGuestBillingAddressRe
             throw new InputException(__('Only guest carts are supported by this endpoint.'));
         }
 
-        // extract the items before saving the guest cart
-        $items = $quote->getItems();
-
         // validate the address
         $this->addressValidator->validateForCart($quote, $address);
 
