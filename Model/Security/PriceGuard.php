@@ -22,7 +22,8 @@ use Magento\Store\Model\ScopeInterface;
  * promotions, while always blocking negative and non-finite amounts. The shipping
  * and tax caps are off unless configured, because an absolute amount means
  * something different in every store currency. When a product has no catalog
- * price, its item price is only checked for being non-negative and finite.
+ * price, the ratio checks are skipped; the item price must still be non-negative
+ * and finite, and a zero price still needs Allow Zero-Price Items.
  */
 class PriceGuard
 {
