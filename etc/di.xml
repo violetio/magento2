@@ -13,8 +13,8 @@
     <type name="Magento\Quote\Model\ShippingMethodManagement">
         <plugin name="violet_estimate_with_magento_prices" type="Violet\VioletConnect\Plugin\Quote\ShippingMethodManagement\EstimateWithMagentoPrices" />
     </type>
-    <type name="Magento\Quote\Model\PaymentMethodManagement">
-        <plugin name="violet_clear_violet_shipping_on_other_payment" type="Violet\VioletConnect\Plugin\Quote\PaymentMethodManagement\ClearVioletShippingOnOtherPayment" />
+    <type name="Magento\Quote\Model\Quote\Payment">
+        <plugin name="violet_clear_violet_shipping_on_other_payment" type="Violet\VioletConnect\Plugin\Quote\Payment\ClearVioletShippingOnOtherPayment" />
     </type>
     <type name="Magento\Checkout\Model\ShippingInformationManagement">
         <plugin name="violet_clear_violet_shipping_on_standard_shipping" type="Violet\VioletConnect\Plugin\Checkout\ClearVioletShippingOnStandardShipping" />

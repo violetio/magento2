@@ -73,7 +73,7 @@ class VioletShippingRate
             return false;
         }
         $info = json_decode($json, true);
-        if (!is_array($info) || !isset($info[self::KEY_CODE])) {
+        if (!is_array($info) || (!isset($info[self::KEY_CODE]) && !isset($info[self::KEY_DESCRIPTION]))) {
             return false;
         }
         unset($info[self::KEY_CODE], $info[self::KEY_PRICE], $info[self::KEY_DESCRIPTION]);
