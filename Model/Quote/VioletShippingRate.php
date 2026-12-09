@@ -60,6 +60,28 @@ class VioletShippingRate
     }
 
     /**
+     * Forget the shipping choice Violet stored (price, method and description), when the cart moves
+     * to Magento's own shipping or payment routes. Other keys are kept.
+     *
+     * @param Quote $quote
+     * @return bool whether anything was removed
+     */
+    public static function clear(Quote $quote)
+    {
+        $json = $quote->getExtShippingInfo();
+        if (!is_string($json) || $json === '') {
+            return false;
+        }
+        $info = json_decode($json, true);
+        if (!is_array($info) || !isset($info[self::KEY_CODE])) {
+            return false;
+        }
+        unset($info[self::KEY_CODE], $info[self::KEY_PRICE], $info[self::KEY_DESCRIPTION]);
+        $quote->setExtShippingInfo($info ? json_encode($info) : null);
+        return true;
+    }
+
+    /**
      * Violet's price for a rate code, if Violet set one for this quote.
      *
      * @param Quote $quote

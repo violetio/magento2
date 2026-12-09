@@ -169,10 +169,17 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
      *
      * Violet prices Magento shipping methods from Magento's own quote, worked out by this same
      * converter (the estimate-shipping-methods route): it shows and sends back price_incl_tax for
-     * the shopper's address, and picks methods by amount (the rate price in quote currency).
-     * price_incl_tax is not the store's shipping-price basis when shipping prices are entered
-     * excluding tax or tax differs by destination. When Violet's price is one of those two
-     * figures, Magento's rate is kept as it is, so the order matches Magento's own checkout.
+     * the shopper's address, and picks methods by amount (the rate price). price_incl_tax is not the
+     * store's shipping-price basis when shipping prices are entered excluding tax or tax differs by
+     * destination. When Violet's price is one of those figures, Magento's rate is kept as it is, so
+     * the order matches Magento's own checkout.
+     *
+     * The converter gives amount and price_incl_tax in the quote (display) currency, and the rate's
+     * own price as base_amount in the store's base currency. On a store that displays another
+     * currency than its base, Violet may send either: the checkout path sends Magento's quote back
+     * as given, and direct orders send a figure in the base currency. So both are matched, with
+     * price_incl_tax brought to the base currency at Magento's own ratio (base_amount / amount).
+     *
      * price_excl_tax is not matched: Violet never sends it, and on a store whose shipping prices
      * include tax a Violet price equal to it is Violet's own, tax-inclusive price.
      *
@@ -184,8 +191,15 @@ class VioletGuestShippingInformationRepository implements VioletGuestShippingInf
     private function isMagentoQuote($rate, $quote, $price)
     {
         $method = $this->shippingMethodConverter->modelToDataObject($rate, $quote->getQuoteCurrencyCode());
-        foreach ([$method->getAmount(), $method->getPriceInclTax()] as $quoted) {
-            if ($quoted !== null && abs((float) $quoted - (float) $price) < 0.005) {
+        $amount = $method->getAmount();
+        $inclTax = $method->getPriceInclTax();
+        $baseAmount = $method->getBaseAmount();
+        $quoted = [$amount, $inclTax, $baseAmount];
+        if ($inclTax !== null && $baseAmount !== null && $amount !== null && (float) $amount > 0) {
+            $quoted[] = (float) $inclTax * (float) $baseAmount / (float) $amount;
+        }
+        foreach ($quoted as $figure) {
+            if ($figure !== null && abs((float) $figure - (float) $price) < 0.005) {
                 return true;
             }
         }
