@@ -56,7 +56,10 @@ class ApiPath extends Value
 
         // endpoints are appended to the override, so it must be a plain base path: credentials,
         // a query or a fragment would end up in front of every endpoint
-        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+        // (strpbrk as well: before PHP 8.0, parse_url drops an empty query or fragment, as in "…/v1/?")
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+            || strpbrk($url, '?#@') !== false
+        ) {
             return false;
         }
 
