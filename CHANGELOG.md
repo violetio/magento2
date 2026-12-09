@@ -28,10 +28,10 @@ Not released on its own: these changes first ship in 1.4.7.
 
 ### Security
 
-- Added `PriceGuard` bounds checks (admin-configurable under Violet → Settings → Price Override Guards) on caller-supplied item prices, shipping amounts and tax amounts, re-validated in `BeforeSalesOrderPlaced` before totals are overridden. Negative and non-finite amounts are always rejected, and prices that round to zero count as zero prices. The item price ratio defaults to at most 1000× catalog. The shipping and tax caps are off unless configured, since an absolute amount depends on the store currency. The settings accept only plain numbers (for example 0.5).
+- Added `PriceGuard` bounds checks (admin-configurable under Violet → Settings → Price Override Guards) on caller-supplied item prices, shipping amounts and tax amounts, re-validated in `BeforeSalesOrderPlaced` before totals are overridden. Negative and non-finite amounts, and amounts larger than Magento can store (99,999,999.9999), are always rejected, and prices that round to zero count as zero prices. The item price ratio defaults to at most 1000× catalog. The shipping and tax caps are off unless configured, since an absolute amount depends on the store currency. The settings accept only plain numbers (for example 0.5).
 - Products are force-reloaded before their price is overridden, so the price check compares against the stored catalog price.
 - Guest billing-address and guest cart-delete endpoints now reject unknown masked IDs and customer quotes; the billing email is validated.
-- The API path override must be an https URL on `*.violet.io` (a missing trailing slash is added); outbound requests enforce TLS verification, https-only, no redirects and timeouts.
+- The API path override must be an https URL on `*.violet.io`, without credentials, a query or a fragment (a missing trailing slash is added); outbound requests enforce TLS verification, https-only, no redirects and timeouts, and a failed request is logged.
 - The Create API User admin page enforces its own ACL resource.
 
 ### Changed

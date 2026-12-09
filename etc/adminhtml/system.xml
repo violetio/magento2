@@ -88,7 +88,7 @@
                 <field id="violet_apipath" translate="label" type="text" sortOrder="21" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>API Path Override</label>
                     <backend_model>Violet\VioletConnect\Model\Config\Backend\ApiPath</backend_model>
-                    <comment>Override the default API path. Must be an https URL on *.violet.io. (Advanced)</comment>
+                    <comment>Override the default API path. Must be an https URL on *.violet.io, without credentials, a query or a fragment. (Advanced)</comment>
                 </field>
             </group>
         </section>

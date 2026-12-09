@@ -208,6 +208,16 @@ class Client extends AbstractHelper
             // make request
             $result = curl_exec($ch);
 
+            // a failed request (timeout, TLS, DNS) returns false: log it instead of parsing nothing
+            if ($result === false) {
+                $this->logger->warning(
+                    'Violet: outbound request failed (curl error ' . curl_errno($ch)
+                    . ', event ' . ($genericEventType ?: 'none') . ')'
+                );
+                curl_close($ch);
+                return null;
+            }
+
             // parse and cache header
             $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
             $header = substr($result, 0, $headerSize);
