@@ -8,10 +8,13 @@ use Violet\VioletConnect\Model\Quote\VioletShippingRate;
  * A cart paid with any payment method other than Violet's is not a Violet order, so the shipping
  * Violet stored for it no longer applies.
  *
- * Every way a payment method reaches a quote imports it through Payment::importData(): the
- * selected-payment-method and payment-information routes (PaymentMethodManagement::set()), the
- * place-order routes that carry a payment method (QuoteManagement::placeOrder()), and multishipping
- * (Multishipping::setPaymentMethod()). importData() collects the quote's totals before it returns
+ * Magento's payment routes import the method through Payment::importData(): the
+ * selected-payment-method and payment-information routes and GraphQL setPaymentMethodOnCart
+ * (PaymentMethodManagement::set()), the place-order routes that carry a payment method
+ * (QuoteManagement::placeOrder()), and multishipping (Multishipping::setPaymentMethod()).
+ * Not covered: the storefront PayPal Express return, which sets the method directly
+ * (Paypal\Model\Express\Checkout::returnFromPaypal()). Reaching it with a Violet cart needs the
+ * cart's masked id, which only Violet holds, and a customer taking the cart over. importData() collects the quote's totals before it returns
  * (the same in 2.4.6, 2.4.9 and 2.4-develop). Clearing Violet's shipping and turning rate collection
  * back on first lets that pass rebuild the rates, so the order carries Magento's own rate.
  *
