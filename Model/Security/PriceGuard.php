@@ -185,6 +185,9 @@ class PriceGuard
         if ($configured === null || $configured === '') {
             return $default;
         }
-        return (bool) $configured;
+        // the admin saves '0' or '1'; a value set by hand may be 'false', 'no' or 'off', which a
+        // plain (bool) cast would read as true. Anything that is not a yes/no value is the default.
+        $parsed = filter_var($configured, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        return $parsed === null ? $default : $parsed;
     }
 }
