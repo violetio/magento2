@@ -32,7 +32,7 @@ Not released on its own: these changes first ship in 1.4.7.
 - Products are force-reloaded before their price is overridden, so the price check compares against the stored catalog price.
 - Guest billing-address and guest cart-delete endpoints now reject unknown masked IDs and customer quotes; the billing email is validated.
 - The API path override must be an https URL on `*.violet.io`, without credentials, a query or a fragment (a missing trailing slash is added); outbound requests enforce TLS verification, https-only, no redirects and timeouts, and a request that fails to complete (timeout, TLS or DNS error) is logged.
-- The Create API User admin page enforces its own ACL resource, and refreshing the credentials no longer posts the current API token and secret back with the form.
+- The Create API User admin page enforces its own ACL resource.
 
 ### Changed
 
