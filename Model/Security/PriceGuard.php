@@ -40,11 +40,13 @@ class PriceGuard
     private const DEFAULT_MAX_TAX_AMOUNT = 0.0;
 
     /**
-     * Largest amount accepted anywhere, whatever the configuration: the smallest price column in
-     * Magento's quote schema (quote_address_item.price) is decimal(12,4). Larger values are not
-     * refused by MySQL; they are silently clamped, which leaves nonsense totals on the cart.
+     * Largest amount accepted anywhere, whatever the configuration. The price, row-total and
+     * totals columns Violet's orders use (quote_item, quote_address, sales_order, sales_order_item)
+     * are decimal(20,4), up to 9,999,999,999,999,999.9999, and MySQL silently clamps anything
+     * larger, which leaves nonsense totals on the cart. This cap leaves room below that for a
+     * price times a quantity and for the totals, and is far above any real price in any currency.
      */
-    private const MAX_STORABLE_AMOUNT = 99999999.9999;
+    private const MAX_STORABLE_AMOUNT = 999999999999.9999;
 
     /** @var ScopeConfigInterface */
     private $scopeConfig;
