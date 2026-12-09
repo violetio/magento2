@@ -18,6 +18,10 @@ class VioletShippingRate
     const KEY_PRICE = 'violet_rate_price';
     const KEY_DESCRIPTION = 'shipping_description';
 
+    /** Keys POST /V1/violet/guest-carts (VioletOrderRepository) stores for BeforeSalesOrderPlaced */
+    const LEGACY_KEY_PRICE = 'shipping_price';
+    const LEGACY_KEY_TAX = 'tax_amount';
+
     /**
      * @var int depth of calls running with Magento's own rate prices
      */
@@ -60,8 +64,10 @@ class VioletShippingRate
     }
 
     /**
-     * Forget the shipping choice Violet stored (price, method and description), when the cart moves
-     * to Magento's own shipping or payment routes. Other keys are kept.
+     * Forget the shipping choice Violet stored, when the cart moves to Magento's own shipping or
+     * payment routes: the price, method and description the shipping-information route stores, and
+     * the shipping_price and tax_amount that POST /V1/violet/guest-carts stores for
+     * BeforeSalesOrderPlaced. Other keys are kept.
      *
      * @param Quote $quote
      * @return bool whether anything was removed
@@ -73,10 +79,13 @@ class VioletShippingRate
             return false;
         }
         $info = json_decode($json, true);
-        if (!is_array($info) || (!isset($info[self::KEY_CODE]) && !isset($info[self::KEY_DESCRIPTION]))) {
+        $keys = [self::KEY_CODE, self::KEY_PRICE, self::KEY_DESCRIPTION, self::LEGACY_KEY_PRICE, self::LEGACY_KEY_TAX];
+        if (!is_array($info) || !array_intersect($keys, array_keys($info))) {
             return false;
         }
-        unset($info[self::KEY_CODE], $info[self::KEY_PRICE], $info[self::KEY_DESCRIPTION]);
+        foreach ($keys as $key) {
+            unset($info[$key]);
+        }
         $quote->setExtShippingInfo($info ? json_encode($info) : null);
         return true;
     }
