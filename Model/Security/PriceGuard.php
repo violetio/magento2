@@ -161,7 +161,7 @@ class PriceGuard
         }
         if ($floatValue > self::MAX_STORABLE_AMOUNT) {
             throw new InputException(
-                __('%1 exceeds the largest amount Magento can store (%2).', $fieldName, self::MAX_STORABLE_AMOUNT)
+                __('%1 exceeds the maximum accepted amount (%2).', $fieldName, '999,999,999,999.9999')
             );
         }
         return $floatValue;
