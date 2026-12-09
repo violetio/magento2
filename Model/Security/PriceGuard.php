@@ -39,6 +39,13 @@ class PriceGuard
     private const DEFAULT_MAX_SHIPPING_AMOUNT = 0.0;
     private const DEFAULT_MAX_TAX_AMOUNT = 0.0;
 
+    /**
+     * Largest amount accepted anywhere, whatever the configuration: the smallest price column in
+     * Magento's quote schema (quote_address_item.price) is decimal(12,4). Larger values are not
+     * refused by MySQL; they are silently clamped, which leaves nonsense totals on the cart.
+     */
+    private const MAX_STORABLE_AMOUNT = 99999999.9999;
+
     /** @var ScopeConfigInterface */
     private $scopeConfig;
 
@@ -149,6 +156,11 @@ class PriceGuard
         $floatValue = (float) $value;
         if (!is_finite($floatValue)) {
             throw new InputException(__('%1 must be a finite number.', $fieldName));
+        }
+        if ($floatValue > self::MAX_STORABLE_AMOUNT) {
+            throw new InputException(
+                __('%1 exceeds the largest amount Magento can store (%2).', $fieldName, self::MAX_STORABLE_AMOUNT)
+            );
         }
         return $floatValue;
     }

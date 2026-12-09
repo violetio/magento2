@@ -29,7 +29,7 @@ class ApiPath extends Value
 
         if (!self::isAllowed($value)) {
             throw new LocalizedException(
-                __('The Violet API path override must be an https URL on *.violet.io.')
+                __('The Violet API path override must be an https URL on *.violet.io, without credentials, a query or a fragment.')
             );
         }
 
@@ -51,6 +51,12 @@ class ApiPath extends Value
         }
 
         if (strtolower($parts['scheme']) !== 'https') {
+            return false;
+        }
+
+        // endpoints are appended to the override, so it must be a plain base path: credentials,
+        // a query or a fragment would end up in front of every endpoint
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
             return false;
         }
 
