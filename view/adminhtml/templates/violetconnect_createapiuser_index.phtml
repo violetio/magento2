@@ -29,7 +29,7 @@
                 API Token
               </label>
             </div>
-            <input id="api-token" class="admin__control-text violet-api-credential" type="password" autocomplete="off" name="api-token" readonly="readonly" value="<?php echo $block->escapeHtmlAttr($token->getToken()); ?>" />
+            <input id="api-token" class="admin__control-text violet-api-credential" type="password" autocomplete="off" readonly="readonly" value="<?php echo $block->escapeHtmlAttr($token->getToken()); ?>" />
             <button type="button" class="action-default violet-credential-reveal" data-target="api-token">Reveal</button>
           </div>
           <div class="violet-credential-row">
@@ -38,7 +38,7 @@
                 API Secret
               </label>
             </div>
-            <input id="api-secret" class="admin__control-text violet-api-credential" type="password" autocomplete="off" name="api-secret" readonly="readonly" value="<?php echo $block->escapeHtmlAttr($token->getSecret()); ?>" />
+            <input id="api-secret" class="admin__control-text violet-api-credential" type="password" autocomplete="off" readonly="readonly" value="<?php echo $block->escapeHtmlAttr($token->getSecret()); ?>" />
             <button type="button" class="action-default violet-credential-reveal" data-target="api-secret">Reveal</button>
           </div>
         </div>
