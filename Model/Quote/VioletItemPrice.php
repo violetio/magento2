@@ -20,14 +20,42 @@ class VioletItemPrice
      * stored input: the tax collector rewrites custom_price and price to the tax-exclusive figure
      * on every totals pass (CommonTaxCollector::updateItemTaxInfo()), so never copy those back.
      *
+     * Violet's price is in the store's base currency, like the catalog price it replaces, but
+     * Magento reads a custom price in the quote's (display) currency: it gets the base price back
+     * by dividing by the base-to-display rate (AbstractItem::getBaseCalculationPriceOriginal()). So
+     * the price is converted into the quote's currency first. On a store whose display currency is
+     * its base currency, nothing changes.
+     *
      * @param Item $quoteItem
-     * @param float|string $price
+     * @param float|string $price Violet's price, in the store's base currency
      * @return void
      */
     public static function apply(Item $quoteItem, $price)
     {
-        $quoteItem->setCustomPrice($price);
-        $quoteItem->setOriginalCustomPrice($price);
+        $quotePrice = self::toQuoteCurrency($quoteItem, (float) $price);
+        $quoteItem->setCustomPrice($quotePrice);
+        $quoteItem->setOriginalCustomPrice($quotePrice);
         $quoteItem->getProduct()->setIsSuperMode(true);
+    }
+
+    /**
+     * @param Item $quoteItem
+     * @param float $basePrice
+     * @return float
+     */
+    private static function toQuoteCurrency(Item $quoteItem, $basePrice)
+    {
+        $quote = $quoteItem->getQuote();
+        if (!$quote) {
+            return $basePrice;
+        }
+        $quoteCurrency = $quote->getQuoteCurrencyCode();
+        $baseCurrency = $quote->getStore()->getBaseCurrency();
+        if (!$quoteCurrency || !$baseCurrency || $baseCurrency->getCode() === $quoteCurrency) {
+            return $basePrice;
+        }
+        // Magento's own base-to-display rate; throws "Undefined rate" when the store has none,
+        // as Magento's own price conversion does
+        return (float) $baseCurrency->convert($basePrice, $quoteCurrency);
     }
 }
