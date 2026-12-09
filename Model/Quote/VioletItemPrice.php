@@ -23,9 +23,10 @@ class VioletItemPrice
      * Violet's price is in the store's base currency, like the catalog price it replaces, but
      * Magento reads a custom price in the quote's (display) currency: it gets the base price back
      * by dividing by the base-to-display rate (AbstractItem::getBaseCalculationPriceOriginal()). So
-     * the price is converted first, into the store's current currency: the one that method converts
-     * back from, and the one Quote::beforeSave() writes as the quote's currency. On a store whose
-     * display currency is its base currency, nothing changes.
+     * the price is converted first, into Store::getCurrentCurrency(): the currency that method
+     * converts back from and Quote::beforeSave() writes as the quote's, which falls back to the base
+     * currency when the store has no base-to-display rate. On a store whose display currency is its
+     * base currency, nothing changes.
      *
      * @param Item $quoteItem
      * @param float|string $price Violet's price, in the store's base currency
@@ -51,13 +52,14 @@ class VioletItemPrice
             return $basePrice;
         }
         $store = $quote->getStore();
-        $quoteCurrency = $store->getCurrentCurrencyCode();
+        $current = $store->getCurrentCurrency();
+        $quoteCurrency = $current ? $current->getCode() : null;
         $baseCurrency = $store->getBaseCurrency();
         if (!$quoteCurrency || !$baseCurrency || $baseCurrency->getCode() === $quoteCurrency) {
             return $basePrice;
         }
-        // Magento's own base-to-display rate; throws "Undefined rate" when the store has none,
-        // as Magento's own price conversion does
+        // Magento's own base-to-display rate; getCurrentCurrency() has already fallen back to the
+        // base currency (returned above) when there is none
         return (float) $baseCurrency->convert($basePrice, $quoteCurrency);
     }
 }
