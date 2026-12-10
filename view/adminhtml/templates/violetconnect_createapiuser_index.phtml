@@ -4,7 +4,7 @@
   </div>
   <div>
     <form id="form-manage-apiuser" action="<?php echo $block->escapeUrl($block->getAction()) ?>" method="POST">
-      <input name="form_key" type="hidden" value="<?php /* @escapeNotVerified */ echo $block->getFormKey() ?>" />
+      <input name="form_key" type="hidden" value="<?php echo $block->escapeHtmlAttr($block->getFormKey()) ?>" />
       <?php if (!$block->integrationExists()) : ?>
       <button id="violet-submit-btn" class="action-default scalable save primary ui-button ui-widget ui-state-default ui-corner-all ui-button-text-only" type="submit">
         <span class="ui-button-text">
@@ -29,7 +29,8 @@
                 API Token
               </label>
             </div>
-            <input id="api-token" class="admin__control-text violet-api-credential" type="text" name="api-token" readonly="readonly" value="<?php echo $block->escapeHtml($token->getToken()); ?>" />
+            <input id="api-token" class="admin__control-text violet-api-credential" type="password" autocomplete="off" readonly="readonly" value="<?php echo $block->escapeHtmlAttr($token->getToken()); ?>" />
+            <button type="button" class="action-default violet-credential-reveal" data-target="api-token">Reveal</button>
           </div>
           <div class="violet-credential-row">
             <div>
@@ -37,7 +38,8 @@
                 API Secret
               </label>
             </div>
-            <input class="admin__control-text violet-api-credential" type="text" name="api-secret" readonly="readonly" value="<?php echo $block->escapeHtml($token->getSecret()); ?>" />
+            <input id="api-secret" class="admin__control-text violet-api-credential" type="password" autocomplete="off" readonly="readonly" value="<?php echo $block->escapeHtmlAttr($token->getSecret()); ?>" />
+            <button type="button" class="action-default violet-credential-reveal" data-target="api-secret">Reveal</button>
           </div>
         </div>
       </div>
@@ -101,14 +103,28 @@ require([
     }
   });
 
+  $('.violet-credential-reveal').on('click', function() {
+    var $btn = $(this);
+    var $input = $('#' + $btn.data('target'));
+    if ($input.attr('type') === 'password') {
+      $input.attr('type', 'text');
+      $btn.text('Hide');
+    } else {
+      $input.attr('type', 'password');
+      $btn.text('Reveal');
+    }
+  });
+
   $('#form-manage-apiuser').submit(function(e){
+      e.preventDefault();
+      var $form = $(this);
       $('#violet-submit-btn').prop('disabled', true);
       $('#violet-submit-btn span span').text('Processing...');
-      e.preventDefault();
       $.ajax({
-          url: e.originalEvent.srcElement.action,
-          type:'post'
-      }).done(function(m) {
+          url: $form.attr('action'),
+          type: 'post',
+          data: $form.serialize()
+      }).done(function() {
           location.reload();
       });
   });

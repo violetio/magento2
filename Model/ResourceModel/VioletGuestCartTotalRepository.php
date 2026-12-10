@@ -44,7 +44,11 @@ class VioletGuestCartTotalRepository implements VioletGuestCartTotalRepositoryIn
      * @var ProductRepository
      */
     private $productRepository;
-   
+    /**
+     * @var \Violet\VioletConnect\Model\Security\PriceGuard
+     */
+    private $priceGuard;
+
 
     /**
      * @param QuoteManagement $quoteManagement
@@ -53,6 +57,7 @@ class VioletGuestCartTotalRepository implements VioletGuestCartTotalRepositoryIn
      * @param CartTotalRepositoryInterface $cartTotalRepository
      * @param StoreManagerInterface $storeManager
      * @param ProductRepository $productRepository
+     * @param \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
      */
     public function __construct(
         \Magento\Quote\Model\QuoteManagement $quoteManagement,
@@ -61,6 +66,7 @@ class VioletGuestCartTotalRepository implements VioletGuestCartTotalRepositoryIn
         \Magento\Quote\Api\CartTotalRepositoryInterface $cartTotalRepository,
         \Magento\Store\Model\StoreManagerInterface $storeManager,
         \Magento\Catalog\Model\ProductRepository $productRepository,
+        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
     ) {
         $this->quoteManagement = $quoteManagement;
         $this->quoteRepository = $quoteRepository;
@@ -68,6 +74,7 @@ class VioletGuestCartTotalRepository implements VioletGuestCartTotalRepositoryIn
         $this->cartTotalRepository = $cartTotalRepository;
         $this->storeManager = $storeManager;
         $this->productRepository = $productRepository;
+        $this->priceGuard = $priceGuard;
     }
 
     /**
@@ -137,8 +144,10 @@ class VioletGuestCartTotalRepository implements VioletGuestCartTotalRepositoryIn
  
         // add items in quote
         foreach($violetCart->getItems() as $item) {
-            $product=$this->productRepository->get($item->getSku());
-            if ($item->getPrice() !== null && is_numeric($item->getPrice())) { 
+            // forceReload=true: avoid mutating the SKU-cached Product instance shared by other code paths
+            $product = $this->productRepository->get($item->getSku(), false, null, true);
+            if ($item->getPrice() !== null && is_numeric($item->getPrice())) {
+                $this->priceGuard->assertItemPrice($item->getPrice(), $product);
                 $product->setPrice($item->getPrice());
             }
             $quote->addProduct(

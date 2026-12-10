@@ -31,24 +31,30 @@ class VioletGuestCartItemRepository implements VioletGuestCartItemRepositoryInte
      * @var QuoteIdMaskFactory
      */
     private $quoteIdMaskFactory;
-   
+    /**
+     * @var \Violet\VioletConnect\Model\Security\PriceGuard
+     */
+    private $priceGuard;
+
 
     /**
      * @param \Magento\Catalog\Model\ProductRepository $productRepository
      * @param CartRepositoryInterface $quoteRepository
      * @param QuoteIdMaskFactory $quoteIdMaskFactory
+     * @param \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
      */
     public function __construct(
         \Magento\Catalog\Model\ProductRepository $productRepository,
         \Magento\Quote\Model\QuoteManagement $quoteManagement,
         \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
-        \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory
-        
+        \Magento\Quote\Model\QuoteIdMaskFactory $quoteIdMaskFactory,
+        \Violet\VioletConnect\Model\Security\PriceGuard $priceGuard
     ) {
         $this->productRepository = $productRepository;
         $this->quoteManagement = $quoteManagement;
         $this->quoteRepository = $quoteRepository;
         $this->quoteIdMaskFactory = $quoteIdMaskFactory;
+        $this->priceGuard = $priceGuard;
     }
 
     /**
@@ -100,11 +106,13 @@ class VioletGuestCartItemRepository implements VioletGuestCartItemRepositoryInte
          // if the SKU does not yet exist in the cart add it
          if (!$skuExists) {
 
-            // load the product using the Sku
-            $product=$this->productRepository->get($cartItem->getSku());
+            // load a fresh instance, so the price check below compares against the stored catalog
+            // price rather than an instance already changed earlier in this request
+            $product = $this->productRepository->get($cartItem->getSku(), false, null, true);
 
             // if a price is provided use this to override the default price
             if ($cartItem->getPrice() !== null) {
+                $this->priceGuard->assertItemPrice($cartItem->getPrice(), $product);
                 $product->setPrice($cartItem->getPrice());
                 $product->setBasePrice($cartItem->getPrice());
                 $product->setCustomPrice($cartItem->getPrice());

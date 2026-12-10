@@ -26,7 +26,6 @@ class SalesOrderCreditAfter implements ObserverInterface
     public function execute(\Magento\Framework\Event\Observer $observer)
     {
         try {
-            $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
             $creditmemo = $observer->getEvent()->getCreditmemo();
             if ($creditmemo == null) return;
             foreach ($creditmemo->getAllItems() as $item) {

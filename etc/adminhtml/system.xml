@@ -48,6 +48,34 @@
             <label>Settings</label>
             <tab>violet_tab</tab>
             <resource>Violet_VioletConnect::config</resource>
+            <group id="security" translate="label" type="text" sortOrder="9" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Price Override Guards</label>
+                <field id="min_price_ratio" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Minimum Price Ratio</label>
+                    <comment>Reject item prices below this fraction of the catalog price (blank or 0 = no floor, 0.5 = require at least 50% of catalog).</comment>
+                    <backend_model>Violet\VioletConnect\Model\Config\Backend\NonNegativeNumber</backend_model>
+                </field>
+                <field id="max_price_ratio" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Maximum Price Ratio</label>
+                    <comment>Reject item prices above this multiple of the catalog price (0 = no ceiling; blank = 1000).</comment>
+                    <backend_model>Violet\VioletConnect\Model\Config\Backend\NonNegativeNumber</backend_model>
+                </field>
+                <field id="allow_zero_prices" translate="label" type="select" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Allow Zero-Price Items</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Allow $0 items (free gifts, promos). Evaluated independently of Minimum Price Ratio. Default: Yes.</comment>
+                </field>
+                <field id="max_shipping_amount" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Maximum Shipping Amount</label>
+                    <comment>Reject shipping amounts above this amount, in the store's base currency (blank or 0 = no ceiling, the default).</comment>
+                    <backend_model>Violet\VioletConnect\Model\Config\Backend\NonNegativeNumber</backend_model>
+                </field>
+                <field id="max_tax_amount" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Maximum Tax Amount</label>
+                    <comment>Reject tax amounts above this amount, in the store's base currency (blank or 0 = no ceiling, the default).</comment>
+                    <backend_model>Violet\VioletConnect\Model\Config\Backend\NonNegativeNumber</backend_model>
+                </field>
+            </group>
             <group id="env" translate="label" type="text" sortOrder="11" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Environment Settings</label>
 
@@ -59,7 +87,8 @@
 
                 <field id="violet_apipath" translate="label" type="text" sortOrder="21" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>API Path Override</label>
-                    <comment>Override the default API path. (Advanced)</comment>
+                    <backend_model>Violet\VioletConnect\Model\Config\Backend\ApiPath</backend_model>
+                    <comment>Override the default API path. Must be an https URL on *.violet.io, without credentials, a query or a fragment. (Advanced)</comment>
                 </field>
             </group>
         </section>

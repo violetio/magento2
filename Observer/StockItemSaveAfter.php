@@ -29,7 +29,6 @@ class StockItemSaveAfter implements ObserverInterface
     public function execute(\Magento\Framework\Event\Observer $observer)
     {
         try {
-            $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
             $item = $observer->getEvent()->getItem();
             if ($item !== null && $item->getTypeId() != "configurable") {
                 $product = $this->productRepository->getById($item->getItemId());

@@ -11,21 +11,33 @@ use Magento\Framework\Event\ObserverInterface;
  */
 class ProductSaveAfter implements ObserverInterface
 {
-     /**
-      * @var LoggerInterface
-      */
+    /**
+     * @var \Psr\Log\LoggerInterface
+     */
     private $logger;
-     /**
-      * @var Client
-      */
+    /**
+     * @var \Violet\VioletConnect\Helper\Client
+     */
     private $vClient;
+    /**
+     * @var \Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\ConfigurableFactory
+     */
+    private $configurableResourceFactory;
+    /**
+     * @var \Magento\Catalog\Model\ProductFactory
+     */
+    private $productFactory;
 
     public function __construct(
         \Psr\Log\LoggerInterface $logger,
-        \Violet\VioletConnect\Helper\Client $violetClient
+        \Violet\VioletConnect\Helper\Client $violetClient,
+        \Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\ConfigurableFactory $configurableResourceFactory,
+        \Magento\Catalog\Model\ProductFactory $productFactory
     ) {
         $this->logger = $logger;
         $this->vClient = $violetClient;
+        $this->configurableResourceFactory = $configurableResourceFactory;
+        $this->productFactory = $productFactory;
     }
 
     /**
@@ -33,27 +45,17 @@ class ProductSaveAfter implements ObserverInterface
      */
     public function execute(\Magento\Framework\Event\Observer $observer)
     {
-        try{
-            // product being updated
+        try {
             $mageProduct = $observer->getProduct();
-
-            // object manager
-            $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-
             $productId = $mageProduct->getSku();
 
             // handle hidden product
             if ($mageProduct->getTypeId() == "simple" && $mageProduct->getVisibility() == 1) {
-                // collect parent ids
-                $parentProductIds = $objectManager
-                ->create('Magento\ConfigurableProduct\Model\ResourceModel\Product\Type\Configurable')
-                ->getParentIdsByChild($mageProduct->getId());
+                $parentProductIds = $this->configurableResourceFactory->create()
+                    ->getParentIdsByChild($mageProduct->getId());
 
-                // if parents exist
                 if (!empty($parentProductIds)) {
-                    $parentProduct = $objectManager
-                    ->create('Magento\Catalog\Model\Product')->load($parentProductIds[0]);
-
+                    $parentProduct = $this->productFactory->create()->load($parentProductIds[0]);
                     $productId = $parentProduct->getSku();
                 }
             }

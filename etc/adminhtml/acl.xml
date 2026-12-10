@@ -3,6 +3,9 @@
     <acl>
         <resources>
             <resource id="Magento_Backend::admin">
+                <resource id="Violet_VioletConnect::parent" title="Violet" sortOrder="100">
+                    <resource id="Violet_VioletConnect::createapiuser" title="Manage API User" sortOrder="10" />
+                </resource>
                 <resource id="Magento_Backend::stores">
                     <resource id="Magento_Backend::stores_settings">
                         <resource id="Magento_Config::config">

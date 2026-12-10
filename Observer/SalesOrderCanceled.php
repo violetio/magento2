@@ -26,8 +26,6 @@ class SalesOrderCanceled implements ObserverInterface
     public function execute(\Magento\Framework\Event\Observer $observer)
     {
         try {
-            $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-
             $order = $observer->getEvent()->getOrder();
             if ($order == null) return;
 

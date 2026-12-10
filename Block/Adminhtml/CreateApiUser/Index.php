@@ -2,50 +2,58 @@
 
 namespace Violet\VioletConnect\Block\Adminhtml\CreateApiUser;
 
-use Magento\Framework\App\Bootstrap;
+use Magento\Backend\Block\Widget\Container;
+use Magento\Backend\Block\Widget\Context;
+use Magento\Integration\Model\IntegrationFactory;
+use Magento\Integration\Model\Oauth\TokenFactory;
 
-class Index extends \Magento\Backend\Block\Widget\Container
+class Index extends Container
 {
+    private const INTEGRATION_NAME = 'Violet';
 
-    private $integrationName = 'Violet';
-    private $integrationEmail = 'support@violet.io';
-    private $logger;
+    private IntegrationFactory $integrationFactory;
+    private TokenFactory $tokenFactory;
+    private ?array $existingIntegration = null;
 
     public function __construct(
-        \Magento\Backend\Block\Widget\Context $context,
+        Context $context,
+        IntegrationFactory $integrationFactory,
+        TokenFactory $tokenFactory,
         array $data = []
     ) {
-
         parent::__construct($context, $data);
-        $this->logger = $context->getLogger();
+        $this->integrationFactory = $integrationFactory;
+        $this->tokenFactory = $tokenFactory;
     }
 
-    public function integrationExists()
+    public function integrationExists(): bool
     {
-        return (!empty($this->getExistingIntegration()));
+        return !empty($this->getExistingIntegration());
     }
 
-    public function getToken() 
+    public function getToken()
     {
-        $bootstrap = Bootstrap::create(BP, $_SERVER);
-        $objectManager = $bootstrap->getObjectManager();
-        $existingIntegration = $this->getExistingIntegration();
-        $token = $objectManager->get('Magento\Integration\Model\Oauth\Token');
-        $token->loadByConsumerIdAndUserType($existingIntegration['consumer_id'], 1);
+        $existing = $this->getExistingIntegration();
+        $token = $this->tokenFactory->create();
+        if (!empty($existing['consumer_id'])) {
+            $token->loadByConsumerIdAndUserType((int) $existing['consumer_id'], 1);
+        }
         return $token;
     }
 
-    private function getExistingIntegration()
-    {
-        $bootstrap = Bootstrap::create(BP, $_SERVER);
-        $objectManager = $bootstrap->getObjectManager();
-        $existingIntegration = $objectManager->get('Magento\Integration\Model\IntegrationFactory')
-        ->create()->load($this->integrationName, 'name')->getData();
-        return $existingIntegration;
-    }
-
-    public function getAction()
+    public function getAction(): string
     {
         return $this->getUrl('violetconnect/createapiuser/create/index');
+    }
+
+    private function getExistingIntegration(): array
+    {
+        if ($this->existingIntegration === null) {
+            $data = $this->integrationFactory->create()
+                ->load(self::INTEGRATION_NAME, 'name')
+                ->getData();
+            $this->existingIntegration = is_array($data) ? $data : [];
+        }
+        return $this->existingIntegration;
     }
 }

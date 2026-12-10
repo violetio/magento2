@@ -143,7 +143,6 @@ class Client extends AbstractHelper
     private function makeRequest($method, $url, $body = null, $headers = null, $genericEventType = null)
     {
         try {
-            ob_start();
             // handle headers
             if ($headers === null) {
                 $headers = ['Content-Type: application/json',"X-Violet-App-Id: -1"];
@@ -197,8 +196,27 @@ class Client extends AbstractHelper
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
             curl_setopt($ch, CURLOPT_HEADER, 1);
 
+            // TLS + timeouts: explicit so the request is safe regardless of
+            // server-wide php.ini / curl.ini overrides
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+            curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+
             // make request
             $result = curl_exec($ch);
+
+            // a failed request (timeout, TLS, DNS) returns false: log it instead of parsing nothing
+            if ($result === false) {
+                $this->logger->warning(
+                    'Violet: outbound request failed (curl error ' . curl_errno($ch)
+                    . ', event ' . ($genericEventType ?: 'none') . ')'
+                );
+                curl_close($ch);
+                return null;
+            }
 
             // parse and cache header
             $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
@@ -209,12 +227,11 @@ class Client extends AbstractHelper
 
             // close connection
             curl_close($ch);
-            ob_end_flush();
 
             return $responseBody;
         } catch (\Exception $e) {
-            $this->logger->info($e->getMessage());
-            return $e->getMessage();
+            $this->logger->error('Violet: outbound request failed', ['exception' => $e]);
+            return null;
         }
     }
 
@@ -299,8 +316,11 @@ class Client extends AbstractHelper
             \Magento\Store\Model\ScopeInterface::SCOPE_STORE
         );
 
-        if ($pathOverride !== null && strlen($pathOverride) >= 1) {
-            return $pathOverride;
+        if (is_string($pathOverride) && $pathOverride !== ''
+            && \Violet\VioletConnect\Model\Config\Backend\ApiPath::isAllowed($pathOverride)
+        ) {
+            // endpoints are appended to it, so make sure it ends with a slash
+            return rtrim($pathOverride, '/') . '/';
         } elseif ($testMode !== '0') {
             return 'https://sandbox-api.violet.io/v1/';
         } else {
