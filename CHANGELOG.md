@@ -8,6 +8,10 @@
 - Item prices on stores whose catalog prices include tax. The billing-address and shipping-information routes each copied every item's tax-exclusive price into a custom price, which Magento then read as tax-inclusive, so a £35.00 item was recorded at £24.31. They no longer touch item prices. Items added from the catalog keep Magento's own pricing.
 - Prices Violet sets for custom items (the Violet cart-items route and `POST /V1/violet/guest-carts`) are stored as Magento custom prices when the item is added, converted into the cart's display currency on stores that display another currency than their base. Before, a custom item reverted to its catalog price if another item was added after it.
 
+### Added
+
+- The label of Violet's payment method can now be set per store view, as well as at default and website scope: Stores > Configuration > Sales > Payment Methods > Other Payment Methods > Violet > Title. It shows wherever a Violet order's payment method does: the admin order and shipment views, PDFs, order and shipment emails, and the order grid. With no value set it stays "Violet". Magento reads the label when a page or email is produced, so orders placed earlier show the current label too (the storefront's GraphQL order history shows the label the order was placed with).
+
 ### Changed
 
 - Supports PHP 8.4. Three parameters are now explicitly nullable (`placeOrder`'s `$paymentMethod` in the guest-cart repository and its interface, and the payment method's `isAvailable()`). PHP 8.4 deprecates implicitly nullable parameters, and Magento's error handler turns that into a fatal error, so 1.4.6 and earlier fail on 8.4. `composer.json` now allows PHP 8.4.
