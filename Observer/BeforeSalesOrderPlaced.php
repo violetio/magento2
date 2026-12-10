@@ -73,7 +73,12 @@ class BeforeSalesOrderPlaced implements ObserverInterface
                     $_hasShippingPrice = $this->hasShippingPrice($shippingInfo);
                     $_hasTaxAmount = $this->hasTaxAmount($shippingInfo);
         
-                    // override the shipping price if a custom price has been provided
+                    // override the shipping price if a custom price has been provided.
+                    // Since 1.4.7 the guest-cart shipping-information route stores no shipping_price:
+                    // Violet's price goes on the selected shipping rate (ApplyVioletShippingPrice)
+                    // and Magento computes those totals itself. Only the single-call routes,
+                    // POST /V1/violet/orders and POST /V1/violet/guest-carts, still store
+                    // shipping_price and tax_amount here.
                     if ($_hasShippingPrice || $_hasTaxAmount) {
 
                         // defense-in-depth: re-validate the values pulled from ext_shipping_info
@@ -122,7 +127,14 @@ class BeforeSalesOrderPlaced implements ObserverInterface
             $this->logger->critical('Violet: rejecting order place — invalid totals override', ['exception' => $e]);
             throw $e;
         } catch (\Exception $e) {
-            $this->logger->error('Violet: failed to apply order totals override', ['exception' => $e]);
+            // The order is still placed. Log ids and where it failed, not the message, which can
+            // carry address data.
+            $this->logger->error(
+                'Violet sales_order_place_before: failed to apply Violet order adjustments (quoteId='
+                . (isset($order) && $order ? $order->getQuoteId() : 'unknown')
+                . ', orderIncrementId=' . (isset($order) && $order ? $order->getIncrementId() : 'unknown')
+                . ', exception=' . get_class($e) . ' at ' . basename($e->getFile()) . ':' . $e->getLine() . ')'
+            );
         }
     }
 

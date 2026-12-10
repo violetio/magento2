@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Development notes stay out of the package: Packagist installs GitHub's archive
+# of the tag, and GitHub archives (like `git archive`) leave export-ignore paths out.
+CLAUDE.md export-ignore
+CLAUDE-notes-*.md export-ignore

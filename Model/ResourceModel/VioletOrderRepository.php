@@ -10,6 +10,7 @@ use Magento\Catalog\Model\ProductRepository;
 use Magento\Framework\Registry;
 use Violet\VioletConnect\Model\Data\VioletCalculatedCart;
 use Violet\VioletConnect\Model\Data\VioletShippingMethod;
+use Violet\VioletConnect\Model\Quote\VioletItemPrice;
 use Violet\VioletConnect\Model\Violet;
 
 /**
@@ -185,10 +186,17 @@ class VioletOrderRepository implements VioletOrderRepositoryInterface
                         $this->priceGuard->assertItemPrice($item->getPrice(), $product);
                         $product->setPrice($item->getPrice());
                     }
-                    $quote->addProduct(
+                    $quoteItem = $quote->addProduct(
                         $product,
                         intval($item->getQty())
                     );
+                    // this cart is completed in later requests, which reload the product at its
+                    // catalog price: keep Violet's price as a custom price
+                    if ($item->getPrice() !== null && is_numeric($item->getPrice())
+                        && $quoteItem instanceof \Magento\Quote\Model\Quote\Item
+                    ) {
+                        VioletItemPrice::apply($quoteItem, $item->getPrice());
+                    }
                 }
                 $quote->setInventoryProcessed(true);
             }

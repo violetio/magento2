@@ -1,6 +1,34 @@
 # Changelog
 
+## 1.4.7
+
+### Fixed
+
+- Shipping on Violet orders is now taxed the way Magento taxes its own shipping rates. When the shipping price Violet sends through the guest-cart shipping-information route is Magento's own quote for the selected method (its rate price, or its price including tax for that address, in the store's display or base currency), Magento's rate is used as it is. Any other price becomes the selected rate's price, in the store's shipping-price basis, every time Magento builds the cart's rates, so later coupon or cart changes and cart rules that discount shipping keep it. If the cart then goes through Magento's own shipping-information route, or is given another payment method through Magento's payment or place-order routes, Violet's price, including one stored by `POST /V1/violet/guest-carts`, is dropped and Magento's own rate applies. Either way Magento splits shipping into excluding and including tax, applies the store's shipping tax class and the destination's rates, and computes the order totals itself. Previously the price was copied into both the excluding- and including-tax fields when the order was placed, so stores that charge VAT on shipping recorded no VAT on shipping. On stores that tax shipping, shipping tax and shipping discounts were also calculated on Magento's own rate rather than on Violet's price, and the grand total counted the shipping tax on top. The guest-cart totals route now returns the same Magento-calculated figures.
+- Item prices on stores whose catalog prices include tax. The billing-address and shipping-information routes each copied every item's tax-exclusive price into a custom price, which Magento then read as tax-inclusive, so a £35.00 item was recorded at £24.31. They no longer touch item prices. Items added from the catalog keep Magento's own pricing.
+- Prices Violet sets for custom items (the Violet cart-items route and `POST /V1/violet/guest-carts`) are stored as Magento custom prices when the item is added, converted into the cart's display currency on stores that display another currency than their base. Before, a custom item reverted to its catalog price if another item was added after it.
+
+### Added
+
+- The label of Violet's payment method can now be set per store view, as well as at default and website scope: Stores > Configuration > Sales > Payment Methods > Other Payment Methods > Violet > Title. Each order shows the label set for its store view in the admin order and shipment views, PDFs, and order and shipment emails. The order grid's Payment Method column (hidden by default) shows a single label for all store views. With no value set it stays "Violet". Magento reads the label when a page or email is produced, so orders placed earlier show the current label too (the storefront's GraphQL order history shows the label the order was placed with).
+
+### Changed
+
+- Supports PHP 8.4. Three parameters are now explicitly nullable (`placeOrder`'s `$paymentMethod` in the guest-cart repository and its interface, and the payment method's `isAvailable()`). PHP 8.4 deprecates implicitly nullable parameters, and Magento's error handler turns that into a fatal error, so 1.4.6 and earlier fail on 8.4. `composer.json` now allows PHP 8.4.
+- The `sales_order_place_before` observer logs failures with the quote id, order increment id and exception class and location, instead of the exception message.
+- `POST /V1/violet/orders` and `POST /V1/violet/guest-carts` still apply the shipping price and tax amount they receive when the order is placed, as before.
+
+On stores with no tax rules, orders give the same totals as in 1.4.6, with three exceptions:
+
+- the custom-item fix above;
+- cart rules that discount shipping, where the discount is now worked out on Violet's shipping price as Magento's own checkout would;
+- carts changed after Violet's shipping call when Violet's price was Magento's own quote. Those now follow Magento's updated rate, for example a free-shipping coupon applied later, where 1.4.6 kept Violet's earlier price.
+
+Orders placed before upgrading are not changed.
+
 ## 1.4.6
+
+Not released on its own: these changes first ship in 1.4.7.
 
 ### Security
 
@@ -15,7 +43,7 @@
 - Replaced `ObjectManager::getInstance()` calls with constructor injection. The order-placed observer still creates its invoice service through an injected object manager.
 - `composer.json` now declares PHP and Magento module requirements; `module.xml` sequence and schema references fixed. `module.xml`'s `setup_version` now follows the module version, so run `bin/magento setup:upgrade` after upgrading, or the storefront and admin report that the database needs upgrading.
 - Order-totals override failures are now logged instead of silently swallowed.
-- Added `can_use_for_multishipping=0` to the Violet payment configuration.
+- Added `can_use_for_multishipping=0` to the Violet payment configuration. This changes nothing in practice: Magento decides whether a payment method can be used with multishipping from `allow_multiple_address` in `etc/payment.xml`, which was already 0 for this method.
 
 ## 1.4.5
 
