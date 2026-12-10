@@ -10,7 +10,7 @@
 
 ### Added
 
-- The label of Violet's payment method can now be set per store view, as well as at default and website scope: Stores > Configuration > Sales > Payment Methods > Other Payment Methods > Violet > Title. It shows wherever a Violet order's payment method does: the admin order and shipment views, PDFs, order and shipment emails, and the order grid. With no value set it stays "Violet". Magento reads the label when a page or email is produced, so orders placed earlier show the current label too (the storefront's GraphQL order history shows the label the order was placed with).
+- The label of Violet's payment method can now be set per store view, as well as at default and website scope: Stores > Configuration > Sales > Payment Methods > Other Payment Methods > Violet > Title. Each order shows the label set for its store view in the admin order and shipment views, PDFs, and order and shipment emails. The order grid's Payment Method column (hidden by default) shows a single label for all store views. With no value set it stays "Violet". Magento reads the label when a page or email is produced, so orders placed earlier show the current label too (the storefront's GraphQL order history shows the label the order was placed with).
 
 ### Changed
 
