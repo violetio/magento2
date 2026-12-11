@@ -25,7 +25,7 @@ use Violet\VioletConnect\Model\ResourceModel\VioletOrderCommentRepository;
  * never the order, and never touches the order's status or state.
  *
  * Written to run on PHPUnit 9 (Magento 2.4.6) and 12 (2.4.9): no data providers and no withConsecutive().
- * PHPUnit 9 ignores the attribute below.
+ * PHPUnit 9 ignores the attribute below, and so does PHP 7.4: it has no attributes and reads `#[...]` as a comment.
  */
 #[AllowMockObjectsWithoutExpectations]
 class VioletOrderCommentRepositoryTest extends TestCase
