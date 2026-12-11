@@ -5,3 +5,7 @@
 # of the tag, and GitHub archives (like `git archive`) leave export-ignore paths out.
 CLAUDE.md export-ignore
 CLAUDE-notes-*.md export-ignore
+
+# Unit tests stay out of the package too. They need PHPUnit, and Magento's compiler scans a vendor package's
+# Test directory when it is not under app/code.
+Test export-ignore

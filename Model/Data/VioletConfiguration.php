@@ -119,6 +119,6 @@ class VioletConfiguration
     */
     public function getPluginVersion()
     {
-        return "1.4.7";
+        return "1.4.8";
     }
 }

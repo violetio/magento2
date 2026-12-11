@@ -109,4 +109,10 @@
             <resource ref="Magento_Backend::admin"/>
         </resources>
     </route>
+    <route url="/V1/violet/orders/:orderId/comments" method="POST">
+        <service class="Violet\VioletConnect\Api\VioletOrderCommentRepositoryInterface" method="addPrivateComment"/>
+        <resources>
+            <resource ref="Magento_Sales::comment"/>
+        </resources>
+    </route>
 </routes>

@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.4.8
+
+### Added
+
+- `POST /V1/violet/orders/:orderId/comments` adds a private comment to an order and leaves the order's status and state alone. **It first ships in 1.4.8.** An extension that reports an older `plugin_version` (`GET /V1/violet/configuration/`) does not have it.
+  - Body: `{"comment": "Duties: 12.34 EUR", "entityName": "violet_duties"}`. `entityName` tags the comment: at most 32 characters, and not one of Magento's own names (`order`, `invoice`, `shipment`, `creditmemo`). `entity_name` is accepted too.
+  - Response: `true` when the comment was added. `false` when the order already has a comment with that entity name; nothing is added, so a retry or a resent order cannot add a second one. A retry that arrives while the first request is still running waits for it. An unknown order id answers 404, and a missing, empty or over-long `comment` or `entityName` answers 400.
+  - The comment is private: it is not shown on the storefront, and no email goes to the shopper or to the store's order-comment copy-to list. It takes the order's own status at that moment. Only the comment is saved, never the order, so the order's status, state, totals and everything else stay exactly as they were, on every Magento version the extension supports.
+  - Access: the same resource as Magento's own comment route, `Magento_Sales::comment` (Sales > Operations > Orders > Actions > Comment). The integration the extension creates (Violet > Manage API User) has every resource and can use it. An integration someone set up by hand needs that resource ticked.
+  - Why not Magento's `POST /V1/orders/:id/comments`: before 2.4.7 it writes the comment's status onto the order, and a comment with no status sets the order's status to null (Magento AC-1342, fixed in 2.4.7 and not backported), which drops the order from the admin order grid. It also emails the store's order-comment copy-to list. And saving the whole order to add a comment, as Magento's admin does, runs Magento's order state handler, which in tests on 2.4.6-p15 and 2.4.9 moved a complete order with nothing paid to closed, and a fully shipped order still in processing to complete.
+
+### Changed
+
+- `plugin_version` in `GET /V1/violet/configuration/` now reads `1.4.8`. That is how to tell from outside whether a store has the endpoint above: 1.4.8 or later.
+
+### Upgrading
+
+No database or configuration changes: the module version moves and nothing else. `bin/magento setup:upgrade` is still needed, because `setup_version` follows the module version and Magento reports "the database needs upgrading" until it runs. The new route needs the cache flushed and, in production mode, the code compiled.
+
+With Composer, the usual install:
+
+```
+composer require violetio/magento2:1.4.8
+bin/magento setup:upgrade
+bin/magento setup:di:compile      # production mode only
+bin/magento cache:flush
+```
+
+With a manual install, replace `app/code/Violet/VioletConnect` with the 1.4.8 files from the GitHub release, then run the three `bin/magento` commands above.
+
+Then check: `GET /rest/V1/violet/configuration/` with Violet's token returns `"plugin_version": "1.4.8"`.
+
+Coming from 1.4.5 or earlier, this upgrade also brings in the 1.4.6 security changes and the 1.4.7 shipping-tax, item-price and payment-label changes below. Read those sections first.
+
 ## 1.4.7
 
 ### Fixed

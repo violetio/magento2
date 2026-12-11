@@ -2,7 +2,7 @@
     "name": "violetio/magento2",
     "description": "Magento 2 module for connecting your store to Violet.",
     "type": "magento2-module",
-    "version": "1.4.7",
+    "version": "1.4.8",
     "license": [
         "OSL-3.0",
         "AFL-3.0"
